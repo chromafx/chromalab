@@ -98,6 +98,7 @@ public partial class MainWindow
 
         if (_canvasTool == CanvasTool.Crop)
             SetCanvasTool(CanvasTool.Hand);
+        // Keep Select tool + marquee so filters honor the region.
 
         if (entry.HasParams)
         {
@@ -119,11 +120,30 @@ public partial class MainWindow
         CancelPreviewWork();
         StopAnimationPlayback(restoreDocument: true);
         ClearCropSelection();
+        CancelOrEndLayerMove(commit: true);
+        CancelOrEndPaint(commit: true);
+        // Filter selection is sticky; only cleared via Esc / Clear / Crop / close.
         if (clearInspector)
         {
             Inspector.Clear();
             FilterBrowser.SetSelectedEntry(null);
         }
+    }
+
+    /// <summary>
+    /// Document-space marquee mapped onto the active layer, or null for full-layer filters.
+    /// </summary>
+    private ChromaFx.Processing.Numerics.Rectangle? CurrentFilterRegion()
+    {
+        if (!_select.HasRect)
+            return null;
+        var r = _select.Rect!.Value;
+        return _session.MapDocumentRectToActiveLayer(
+            (int)r.X,
+            (int)r.Y,
+            (int)r.Width,
+            (int)r.Height
+        );
     }
 
     private void SchedulePreview(FilterEntry entry, FilterValues values)
@@ -146,11 +166,16 @@ public partial class MainWindow
         try
         {
             await Task.Delay(PreviewDebounceMs, cancellationToken).ConfigureAwait(true);
+            var region = CurrentFilterRegion();
             await _session
-                .PreviewAsync(ctx => entry.Apply(ctx, values), cancellationToken)
+                .PreviewAsync(ctx => entry.Apply(ctx, values), region, cancellationToken)
                 .ConfigureAwait(true);
             if (!cancellationToken.IsCancellationRequested)
-                StatusText.Text = $"Preview · {entry.DisplayName}";
+            {
+                StatusText.Text = region is null
+                    ? $"Preview · {entry.DisplayName}"
+                    : $"Preview · {entry.DisplayName} · selection";
+            }
         }
         catch (OperationCanceledException)
         {
@@ -191,12 +216,15 @@ public partial class MainWindow
         try
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            await _session.MutateAsync(ctx => entry.Apply(ctx, values));
+            var region = CurrentFilterRegion();
+            await _session.MutateAsync(ctx => entry.Apply(ctx, values), region);
             sw.Stop();
+            // Macros stay full-frame for v1 (region not recorded).
             _macroRecorder.Record(entry, values);
+            var where = region is null ? _session.SizeLabel : "selection";
             StatusText.Text = _macroRecorder.IsRecording
                 ? $"Recording · {_macroRecorder.StepCount} · {label} · {sw.ElapsedMilliseconds} ms"
-                : $"{label} · {_session.SizeLabel} · {sw.ElapsedMilliseconds} ms";
+                : $"{label} · {where} · {sw.ElapsedMilliseconds} ms";
             RefreshMacroMenuUi(!_busy, _session.HasImage && !_busy);
         }
         catch (Exception ex)

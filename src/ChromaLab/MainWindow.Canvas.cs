@@ -49,6 +49,57 @@ public partial class MainWindow
             return;
         }
 
+        if (_canvasTool == CanvasTool.Move && point.Properties.IsLeftButtonPressed)
+        {
+            StopAnimationPlayback(restoreDocument: true);
+            _movePointerStart = e.GetPosition(PreviewImage);
+            _session.BeginActiveLayerMove();
+            e.Pointer.Capture(PreviewFrame);
+            e.Handled = true;
+            return;
+        }
+
+        if (
+            point.Properties.IsLeftButtonPressed
+            && _canvasTool is CanvasTool.Eyedropper or CanvasTool.Fill or CanvasTool.Pencil
+        )
+        {
+            if (!TryDocPoint(e, out var docX, out var docY))
+            {
+                e.Handled = true;
+                return;
+            }
+
+            if (_canvasTool == CanvasTool.Eyedropper)
+            {
+                ApplyEyedropperAt(docX, docY);
+                e.Handled = true;
+                return;
+            }
+
+            if (_canvasTool == CanvasTool.Fill)
+            {
+                ApplyFillAt(docX, docY);
+                e.Handled = true;
+                return;
+            }
+
+            BeginPencilAt(docX, docY);
+            e.Pointer.Capture(PreviewFrame);
+            e.Handled = true;
+            return;
+        }
+
+        if (_canvasTool == CanvasTool.Select && point.Properties.IsLeftButtonPressed)
+        {
+            var start = e.GetPosition(PreviewImage);
+            _select.Begin(start);
+            UpdateSelectionOverlay(new Rect(start, new Size(0, 0)));
+            e.Pointer.Capture(PreviewFrame);
+            e.Handled = true;
+            return;
+        }
+
         if (_canvasTool == CanvasTool.Crop && point.Properties.IsLeftButtonPressed)
         {
             var start = e.GetPosition(PreviewImage);
@@ -84,6 +135,38 @@ public partial class MainWindow
 
     private void OnPreviewPointerMoved(object? sender, PointerEventArgs e)
     {
+        if (_session.IsMovingActiveLayer)
+        {
+            var pos = e.GetPosition(PreviewImage);
+            var dx = (int)Math.Round(pos.X - _movePointerStart.X);
+            var dy = (int)Math.Round(pos.Y - _movePointerStart.Y);
+            _session.UpdateActiveLayerMove(dx, dy);
+            var layer = _session.Document?.ActiveLayer;
+            StatusText.Text =
+                layer is null ? "Move…" : $"Move · offset {layer.X},{layer.Y}";
+            e.Handled = true;
+            return;
+        }
+
+        if (_session.IsPainting)
+        {
+            if (TryDocPoint(e, out var docX, out var docY))
+                ContinuePencilAt(docX, docY);
+            e.Handled = true;
+            return;
+        }
+
+        if (_select.IsDragging)
+        {
+            var rect = _select.Update(e.GetPosition(PreviewImage));
+            UpdateSelectionOverlay(rect);
+            var w = Math.Max(0, (int)Math.Round(rect.Width));
+            var h = Math.Max(0, (int)Math.Round(rect.Height));
+            StatusText.Text = $"Select {w}×{h}";
+            e.Handled = true;
+            return;
+        }
+
         if (_crop.IsDragging)
         {
             var rect = _crop.Update(e.GetPosition(PreviewImage));
@@ -104,6 +187,32 @@ public partial class MainWindow
 
     private void OnPreviewPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        if (_session.IsMovingActiveLayer)
+        {
+            e.Pointer.Capture(null);
+            FinishLayerMove();
+            e.Handled = true;
+            return;
+        }
+
+        if (_session.IsPainting)
+        {
+            e.Pointer.Capture(null);
+            FinishPencilStroke();
+            e.Handled = true;
+            return;
+        }
+
+        if (_select.IsDragging)
+        {
+            var imageLocal = _select.Update(e.GetPosition(PreviewImage));
+            _select.EndDrag();
+            e.Pointer.Capture(null);
+            CommitFilterSelection(imageLocal);
+            e.Handled = true;
+            return;
+        }
+
         if (_crop.IsDragging)
         {
             var imageLocal = _crop.Update(e.GetPosition(PreviewImage));
@@ -122,6 +231,32 @@ public partial class MainWindow
         e.Handled = true;
     }
 
+    private void FinishLayerMove()
+    {
+        if (!_session.IsMovingActiveLayer)
+            return;
+        var changed = _session.EndActiveLayerMove();
+        var layer = _session.Document?.ActiveLayer;
+        StatusText.Text = !changed
+            ? "Move — drag the active layer; arrows nudge (Shift = 10px)"
+            : layer is null
+                ? "Moved"
+                : $"Moved · offset {layer.X},{layer.Y}";
+    }
+
+    private void CancelOrEndLayerMove(bool commit)
+    {
+        if (!_session.IsMovingActiveLayer)
+            return;
+        if (commit)
+            FinishLayerMove();
+        else
+        {
+            _session.CancelActiveLayerMove(commit: false);
+            StatusText.Text = "Move cancelled";
+        }
+    }
+
     private void ZoomBy(double factor, Point? viewportAnchor = null) =>
         SetZoom(_viewport.Zoom * factor, viewportAnchor);
 
@@ -135,6 +270,71 @@ public partial class MainWindow
     {
         _viewport.FitToWindow(_session.HasImage, PreviewPixelSize());
         UpdateZoomLabel();
+    }
+
+    private void UpdateSelectionOverlay(Rect imageRect)
+    {
+        var has = imageRect.Width > 0 && imageRect.Height > 0;
+        SelectionOverlay.IsVisible = has || _select.HasRect;
+        SelectionRect.IsVisible = has;
+        if (!has)
+            return;
+        Canvas.SetLeft(SelectionRect, imageRect.X);
+        Canvas.SetTop(SelectionRect, imageRect.Y);
+        SelectionRect.Width = imageRect.Width;
+        SelectionRect.Height = imageRect.Height;
+    }
+
+    private void RefreshSelectionOverlay()
+    {
+        if (_select.HasRect)
+        {
+            UpdateSelectionOverlay(_select.Rect!.Value);
+            ClearSelectButton.IsEnabled = true;
+        }
+        else
+        {
+            SelectionRect.IsVisible = false;
+            SelectionOverlay.IsVisible = false;
+            ClearSelectButton.IsEnabled = false;
+        }
+    }
+
+    private void CommitFilterSelection(Rect imageLocal)
+    {
+        if (_session.Preview is null)
+            return;
+
+        var bmpW = _session.Preview.PixelSize.Width;
+        var bmpH = _session.Preview.PixelSize.Height;
+        _select.Commit(imageLocal, bmpW, bmpH);
+        if (!_select.HasRect)
+        {
+            ClearFilterSelection();
+            if (_canvasTool == CanvasTool.Select)
+                StatusText.Text = "Select — drag a filter region on the canvas";
+            return;
+        }
+
+        RefreshSelectionOverlay();
+        var w = (int)_select.Rect!.Value.Width;
+        var h = (int)_select.Rect.Value.Height;
+        StatusText.Text = $"Selection {w}×{h} — filters apply inside; Esc clears";
+        // Live-refresh inspector preview so parametric filters reflect the new region.
+        if (Inspector.SelectedEntry is { } entry && Inspector.CurrentValues is { } values)
+            SchedulePreview(entry, values);
+    }
+
+    private void ClearFilterSelection()
+    {
+        _select.Clear();
+        SelectionRect.IsVisible = false;
+        SelectionOverlay.IsVisible = false;
+        ClearSelectButton.IsEnabled = false;
+        if (_canvasTool == CanvasTool.Select && !_busy && _session.HasImage)
+            StatusText.Text = "Select — drag a filter region on the canvas";
+        if (Inspector.SelectedEntry is { } entry && Inspector.CurrentValues is { } values)
+            SchedulePreview(entry, values);
     }
 
     private void UpdateCropOverlay(Rect imageRect)

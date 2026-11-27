@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+using ChromaFx.Core;
+using ChromaFx.Core.Colors;
+using ChromaFx.IO.Encoders;
 using ChromaLab.Filters;
 using ChromaLab.Macros;
 using ChromaLab.Services;
@@ -169,4 +172,99 @@ public class ImageSessionTests
         Assert.True(crop.HasRect);
         Assert.Equal(new Avalonia.Rect(2, 3, 5, 7), crop.Rect);
     }
+
+    [Fact]
+    public Task Open_AnimatedGif_Attaches_Playable_Animation_And_Export_Writes_Frames() =>
+        RunSession(async () =>
+        {
+            using var temp = new TestImages.TempDir();
+            var path = TestImages.SaveAnimatedGif(temp.Path);
+            using var session = new ImageSession();
+            await session.OpenAsync(path).ConfigureAwait(false);
+            Assert.True(session.HasAnimation);
+            Assert.Equal(2, session.AnimationFrameCount);
+
+            var outPath = Path.Combine(temp.Path, "out.gif");
+            await session.ExportAsync(outPath, new GifEncoder()).ConfigureAwait(false);
+            var loaded = Animation.Load(outPath);
+            Assert.Equal(2, loaded.Count);
+        });
+
+    [Fact]
+    public Task MutateAsync_With_Region_Only_Affects_That_Rect() =>
+        RunSession(async () =>
+        {
+            using var temp = new TestImages.TempDir();
+            var path = TestImages.SavePng(TestImages.Solid(8, 8, TestImages.Red), temp.Path);
+            using var session = new ImageSession();
+            await session.OpenAsync(path).ConfigureAwait(false);
+
+            var region = session.MapDocumentRectToActiveLayer(0, 0, 4, 4);
+            Assert.NotNull(region);
+            await session
+                .MutateAsync(
+                    ctx =>
+                    {
+                        var invert = FilterCatalog.All.First(e => e.Id == "invert");
+                        invert.Apply(ctx, invert.CreateDefaultValues());
+                    },
+                    region
+                )
+                .ConfigureAwait(false);
+
+            var pixels = session.Document!.ActiveLayer.Pixels;
+            // Inverted red ≈ cyan in the region; untouched outside.
+            Assert.NotEqual(TestImages.Red, pixels[0, 0]);
+            Assert.Equal(TestImages.Red, pixels[7, 7]);
+        });
+
+    [Fact]
+    public Task ActiveLayerMove_Commits_One_Undo_And_Cancel_Restores() =>
+        RunSession(async () =>
+        {
+            using var temp = new TestImages.TempDir();
+            var path = TestImages.SavePng(TestImages.Solid(8, 8, TestImages.Green), temp.Path);
+            using var session = new ImageSession();
+            await session.OpenAsync(path).ConfigureAwait(false);
+
+            session.BeginActiveLayerMove();
+            session.UpdateActiveLayerMove(5, -3);
+            Assert.True(session.IsMovingActiveLayer);
+            Assert.Equal(5, session.Document!.ActiveLayer.X);
+            Assert.Equal(-3, session.Document.ActiveLayer.Y);
+            Assert.True(session.EndActiveLayerMove());
+            Assert.False(session.IsMovingActiveLayer);
+            Assert.True(session.CanUndo);
+
+            session.BeginActiveLayerMove();
+            session.UpdateActiveLayerMove(2, 2);
+            session.CancelActiveLayerMove(commit: false);
+            Assert.Equal(5, session.Document.ActiveLayer.X);
+            Assert.Equal(-3, session.Document.ActiveLayer.Y);
+
+            session.NudgeActiveLayer(1, 0);
+            Assert.Equal(6, session.Document.ActiveLayer.X);
+        });
+
+    [Fact]
+    public Task FloodFill_And_PencilStroke_Mutate_Active_Layer() =>
+        RunSession(async () =>
+        {
+            using var temp = new TestImages.TempDir();
+            var path = TestImages.SavePng(TestImages.Solid(8, 8, TestImages.White), temp.Path);
+            using var session = new ImageSession();
+            await session.OpenAsync(path).ConfigureAwait(false);
+
+            Assert.True(session.FloodFillActiveLayer(TestImages.Red, 2, 2));
+            Assert.Equal(TestImages.Red, session.Document!.ActiveLayer.Pixels[0, 0]);
+            Assert.True(session.CanUndo);
+
+            Assert.True(session.BeginPaintStroke(TestImages.Blue, 1, 1, strokeWidth: 1));
+            session.AppendPaintStroke(TestImages.Blue, 5, 1, strokeWidth: 1);
+            Assert.True(session.EndPaintStroke());
+            Assert.Equal(TestImages.Blue, session.Document.ActiveLayer.Pixels[3, 1]);
+
+            Assert.True(session.TrySampleComposite(0, 0, out var sampled));
+            Assert.Equal(TestImages.Red, sampled);
+        });
 }

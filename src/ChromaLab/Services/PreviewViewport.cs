@@ -35,7 +35,7 @@ public sealed class PreviewViewport
     private LayoutTransformControl? _zoomHost;
     private Panel? _contentHost;
     private Control? _checkerboard;
-    private Control? _cropOverlay;
+    private Control[] _sizeToImage = [];
     private bool _panning;
     private Point _panStart;
     private Vector _panOffsetStart;
@@ -51,14 +51,14 @@ public sealed class PreviewViewport
         LayoutTransformControl zoomHost,
         Panel contentHost,
         Control? checkerboard = null,
-        Control? cropOverlay = null
+        params Control[] sizeToImage
     )
     {
         _scroll = scroll;
         _zoomHost = zoomHost;
         _contentHost = contentHost;
         _checkerboard = checkerboard;
-        _cropOverlay = cropOverlay;
+        _sizeToImage = sizeToImage;
         zoomHost.LayoutTransform = _transform;
     }
 
@@ -166,10 +166,10 @@ public sealed class PreviewViewport
                 _checkerboard.Height = size.Height;
             }
 
-            if (_cropOverlay is not null)
+            foreach (var overlay in _sizeToImage)
             {
-                _cropOverlay.Width = size.Width;
-                _cropOverlay.Height = size.Height;
+                overlay.Width = size.Width;
+                overlay.Height = size.Height;
             }
         }
 

@@ -35,7 +35,12 @@ public partial class MainWindow : Window
     private enum CanvasTool
     {
         Hand,
+        Move,
+        Select,
         Crop,
+        Eyedropper,
+        Fill,
+        Pencil,
     }
 
     private const int PreviewDebounceMs = 100;
@@ -43,6 +48,8 @@ public partial class MainWindow : Window
     private readonly ImageSession _session = new();
     private readonly PreviewViewport _viewport = new();
     private readonly CropController _crop = new();
+    private readonly CropController _select = new();
+    private Point _movePointerStart;
     private readonly MacroRecorder _macroRecorder = new();
     private readonly List<Control> _filterMenuControls = [];
     private readonly List<Control> _alwaysWhenIdle = [];
@@ -57,15 +64,25 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _viewport.Attach(PreviewScroll, ZoomHost, PreviewContentHost, Checkerboard, CropOverlay);
+        _viewport.Attach(
+            PreviewScroll,
+            ZoomHost,
+            PreviewContentHost,
+            Checkerboard,
+            CropOverlay,
+            SelectionOverlay
+        );
         ApplyMenuGestures();
         ApplyToolbarTooltips();
         BuildFilterUi();
         CollectCommandGroups();
         WireShell();
+        WirePaintUi();
         SetRailMode(LeftRailMode.Tools);
         SetCanvasTool(CanvasTool.Hand);
         RefreshUi();
+        NativeCodecSupport.EnsureProbed();
+        StatusText.Text = NativeCodecSupport.Detail;
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -141,7 +158,10 @@ public partial class MainWindow : Window
         ToolsTabButton.Click += (_, _) => SetRailMode(LeftRailMode.Tools);
         FiltersTabButton.Click += (_, _) => SetRailMode(LeftRailMode.Filters);
         HandToolButton.Click += (_, _) => SetCanvasTool(CanvasTool.Hand);
+        MoveToolButton.Click += (_, _) => SetCanvasTool(CanvasTool.Move);
+        SelectToolButton.Click += (_, _) => SetCanvasTool(CanvasTool.Select);
         CropToolButton.Click += (_, _) => SetCanvasTool(CanvasTool.Crop);
+        ClearSelectButton.Click += (_, _) => ClearFilterSelection();
         ApplyCropButton.Click += (_, _) => ApplyCrop();
         CancelCropButton.Click += (_, _) => CancelCropOrExit();
         Rotate90Button.Click += (_, _) => ApplyCatalogId("rotate-90");
@@ -160,6 +180,10 @@ public partial class MainWindow : Window
         LayersPane.LayerSelected += (_, index) => SelectLayerIndex(index);
         LayersPane.VisibilityChanged += (_, args) =>
             EditLayers(d => d.SetVisible(args.Index, args.Visible));
+        LayersPane.OpacityChanged += (_, opacity) =>
+            EditLayers(d => d.SetActiveOpacity(opacity));
+        LayersPane.BlendModeChanged += (_, mode) =>
+            EditLayers(d => d.SetActiveBlendMode(mode));
 
         CompareButton.AddHandler(
             PointerPressedEvent,
@@ -189,6 +213,11 @@ public partial class MainWindow : Window
         {
             _viewport.EndPan();
             _crop.EndDrag();
+            _select.EndDrag();
+            if (_session.IsMovingActiveLayer)
+                FinishLayerMove();
+            if (_session.IsPainting)
+                FinishPencilStroke();
         };
         PreviewScroll.SizeChanged += (_, _) =>
         {
@@ -232,7 +261,12 @@ public partial class MainWindow : Window
                 RotateToolButton,
                 SkewToolButton,
                 HandToolButton,
+                MoveToolButton,
+                SelectToolButton,
                 CropToolButton,
+                EyedropperToolButton,
+                FillToolButton,
+                PencilToolButton,
                 MacroRunMenuItem,
             ]
         );
@@ -260,27 +294,94 @@ public partial class MainWindow : Window
         FilterBrowser.IsVisible = !tools;
         UiHelpers.SetSelectedClass(ToolsTabButton, tools);
         UiHelpers.SetSelectedClass(FiltersTabButton, !tools);
-        if (!tools && _canvasTool == CanvasTool.Crop)
+        if (
+            !tools
+            && _canvasTool
+                is CanvasTool.Crop
+                    or CanvasTool.Select
+                    or CanvasTool.Eyedropper
+                    or CanvasTool.Fill
+                    or CanvasTool.Pencil
+        )
             SetCanvasTool(CanvasTool.Hand);
         UpdateAnimationUi();
     }
 
     private void SetCanvasTool(CanvasTool tool)
     {
+        var previous = _canvasTool;
+        if (previous == CanvasTool.Move && tool != CanvasTool.Move)
+            CancelOrEndLayerMove(commit: true);
+        if (previous == CanvasTool.Pencil && tool != CanvasTool.Pencil)
+            CancelOrEndPaint(commit: true);
+
         _canvasTool = tool;
         UiHelpers.SetSelectedClass(HandToolButton, tool == CanvasTool.Hand);
+        UiHelpers.SetSelectedClass(MoveToolButton, tool == CanvasTool.Move);
+        UiHelpers.SetSelectedClass(SelectToolButton, tool == CanvasTool.Select);
         UiHelpers.SetSelectedClass(CropToolButton, tool == CanvasTool.Crop);
+        UiHelpers.SetSelectedClass(EyedropperToolButton, tool == CanvasTool.Eyedropper);
+        UiHelpers.SetSelectedClass(FillToolButton, tool == CanvasTool.Fill);
+        UiHelpers.SetSelectedClass(PencilToolButton, tool == CanvasTool.Pencil);
+
+        var moving = tool == CanvasTool.Move;
+        var selecting = tool == CanvasTool.Select;
         var cropping = tool == CanvasTool.Crop;
+        var painting = tool is CanvasTool.Eyedropper or CanvasTool.Fill or CanvasTool.Pencil;
+        MoveHint.IsVisible = moving;
+        PaintHint.IsVisible = painting;
+        SelectHint.IsVisible = selecting;
+        SelectActions.IsVisible = selecting;
         CropHint.IsVisible = cropping;
         CropActions.IsVisible = cropping;
         CropOverlay.IsVisible = cropping;
-        PreviewFrame.Cursor = cropping
-            ? new Cursor(StandardCursorType.Cross)
-            : new Cursor(StandardCursorType.SizeAll);
-        if (!cropping)
+        PreviewFrame.Cursor =
+            selecting || cropping || painting
+                ? new Cursor(StandardCursorType.Cross)
+                : new Cursor(StandardCursorType.SizeAll);
+
+        if (previous == CanvasTool.Crop && !cropping)
             ClearCropSelection();
-        else
+        if (cropping)
+        {
+            ClearFilterSelection();
             StatusText.Text = "Crop — drag a rectangle on the active layer";
+        }
+        else if (selecting)
+        {
+            ClearCropSelection();
+            RefreshSelectionOverlay();
+            StatusText.Text = _select.HasRect
+                ? $"Selection {_select.Rect!.Value.Width:0}×{_select.Rect.Value.Height:0} — filters apply inside; Esc clears"
+                : "Select — drag a filter region on the canvas";
+        }
+        else if (moving)
+        {
+            ClearCropSelection();
+            RefreshSelectionOverlay();
+            StatusText.Text = "Move — drag the active layer; arrows nudge (Shift = 10px)";
+        }
+        else if (tool == CanvasTool.Eyedropper)
+        {
+            PaintHint.Text = "Click the canvas to sample the composite into the foreground color.";
+            StatusText.Text = "Eyedropper — click to sample";
+            RefreshSelectionOverlay();
+        }
+        else if (tool == CanvasTool.Fill)
+        {
+            PaintHint.Text =
+                "Click to flood-fill the active layer. Honors Select region when present.";
+            StatusText.Text = $"Fill — {_fgColor.Red:X2}{_fgColor.Green:X2}{_fgColor.Blue:X2}";
+            RefreshSelectionOverlay();
+        }
+        else if (tool == CanvasTool.Pencil)
+        {
+            PaintHint.Text = "Drag to draw on the active layer. Esc cancels the stroke.";
+            StatusText.Text = $"Pencil — {FormatFgHex(_fgColor)} · {StrokeSize}px";
+            RefreshSelectionOverlay();
+        }
+        else
+            RefreshSelectionOverlay();
     }
 
     private void ApplyMenuGestures()
@@ -364,6 +465,64 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 return;
             }
+        }
+
+        if (e.Key == Key.Escape && _session.IsMovingActiveLayer)
+        {
+            CancelOrEndLayerMove(commit: false);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Escape && _session.IsPainting)
+        {
+            CancelOrEndPaint(commit: false);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Escape && (_select.HasRect || _select.IsDragging))
+        {
+            ClearFilterSelection();
+            e.Handled = true;
+            return;
+        }
+
+        if (
+            _canvasTool == CanvasTool.Move
+            && !_session.IsMovingActiveLayer
+            && !HasPrimaryModifier(e)
+            && !IsTextInputFocused(e.Source)
+            && e.Key is Key.Left or Key.Right or Key.Up or Key.Down
+        )
+        {
+            var step = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 10 : 1;
+            var dx = e.Key switch
+            {
+                Key.Left => -step,
+                Key.Right => step,
+                _ => 0,
+            };
+            var dy = e.Key switch
+            {
+                Key.Up => -step,
+                Key.Down => step,
+                _ => 0,
+            };
+            try
+            {
+                _session.NudgeActiveLayer(dx, dy);
+                var layer = _session.Document?.ActiveLayer;
+                StatusText.Text =
+                    layer is null ? "Nudged" : $"Nudge · offset {layer.X},{layer.Y}";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Move failed: {ex.Message}";
+            }
+
+            e.Handled = true;
+            return;
         }
 
         if (!HasPrimaryModifier(e))
@@ -578,6 +737,7 @@ public partial class MainWindow : Window
         {
             _viewport.Reset();
             ClearCropSelection();
+            ClearFilterSelection();
             StopAnimationPlayback(restoreDocument: false);
             if (!_busy && string.IsNullOrEmpty(StatusText.Text))
                 StatusText.Text = "Ready";

@@ -154,6 +154,18 @@ public sealed class LayerDocument
         _layers[index].Visible = visible;
     }
 
+    /// <summary>Sets opacity (0–1) on the active layer.</summary>
+    public void SetActiveOpacity(float opacity)
+    {
+        ActiveLayer.Opacity = Math.Clamp(opacity, 0f, 1f);
+    }
+
+    /// <summary>Sets blend mode on the active layer.</summary>
+    public void SetActiveBlendMode(ChromaFx.Processing.Filters.Overlays.BlendMode mode)
+    {
+        ActiveLayer.BlendMode = mode;
+    }
+
     /// <summary>
     /// Moves a layer from <paramref name="fromIndex"/> to <paramref name="toIndex"/> (bottom→top).
     /// Returns false if indices are invalid or unchanged.

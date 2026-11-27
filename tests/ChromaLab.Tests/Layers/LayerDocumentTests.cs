@@ -15,6 +15,7 @@
  */
 
 using ChromaFx.Core.Colors;
+using ChromaFx.Processing.Filters.Overlays;
 using ChromaLab.Layers;
 using ChromaLab.Tests.Helpers;
 
@@ -70,5 +71,18 @@ public class LayerDocumentTests
         Assert.Equal(h, doc.ActiveLayer.Pixels.Height);
         Assert.Equal(3, doc.ActiveLayer.X);
         Assert.Equal(4, doc.ActiveLayer.Y);
+    }
+
+    [Fact]
+    public void SetActiveOpacity_And_BlendMode()
+    {
+        var doc = LayerDocument.FromImage(TestImages.Solid(4, 4, TestImages.Blue));
+        doc.SetActiveOpacity(0.35f);
+        doc.SetActiveBlendMode(BlendMode.Screen);
+        Assert.Equal(0.35f, doc.ActiveLayer.Opacity);
+        Assert.Equal(BlendMode.Screen, doc.ActiveLayer.BlendMode);
+
+        doc.SetActiveOpacity(2f);
+        Assert.Equal(1f, doc.ActiveLayer.Opacity);
     }
 }

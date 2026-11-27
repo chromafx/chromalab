@@ -15,10 +15,14 @@
  */
 
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using ChromaFx.Processing.Filters.Overlays;
 using ChromaLab.Layers;
 using ChromaLab.Services;
 using FxImage = ChromaFx.Core.Image;
@@ -28,11 +32,23 @@ namespace ChromaLab.Controls;
 public partial class LayersPanel : UserControl
 {
     private const int ThumbSize = 40;
+
+    private static readonly (BlendMode Mode, string Label)[] BlendChoices =
+    [
+        (BlendMode.Normal, "Normal"),
+        (BlendMode.Multiply, "Multiply"),
+        (BlendMode.Screen, "Screen"),
+        (BlendMode.Overlay, "Overlay"),
+        (BlendMode.SoftLight, "Soft light"),
+    ];
+
     private readonly Dictionary<int, (FxImage Pixels, int W, int H, WriteableBitmap Bmp)> _thumbCache =
         [];
     private readonly List<WriteableBitmap> _ownedThumbs = [];
     private bool _enabled;
     private bool _suppressToggle;
+    private bool _suppressProps;
+    private bool _opacityDirty;
     private LayerDocument? _document;
 
     public LayersPanel()
@@ -44,6 +60,27 @@ public partial class LayersPanel : UserControl
         UpButton.Click += (_, _) => MoveUpRequested?.Invoke(this, EventArgs.Empty);
         DownButton.Click += (_, _) => MoveDownRequested?.Invoke(this, EventArgs.Empty);
         DetachedFromVisualTree += (_, _) => ClearThumbs();
+
+        BlendModeCombo.ItemsSource = BlendChoices.Select(c => c.Label).ToList();
+        BlendModeCombo.SelectionChanged += OnBlendModeSelectionChanged;
+        OpacitySlider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != RangeBase.ValueProperty || _suppressProps)
+                return;
+            OpacityValueText.Text = $"{(int)Math.Round(OpacitySlider.Value)}%";
+            _opacityDirty = true;
+        };
+        OpacitySlider.AddHandler(
+            InputElement.PointerReleasedEvent,
+            OnOpacityPointerReleased,
+            RoutingStrategies.Bubble
+        );
+        OpacitySlider.AddHandler(
+            InputElement.LostFocusEvent,
+            OnOpacityLostFocus,
+            RoutingStrategies.Bubble
+        );
+
         SetEnabled(false);
     }
 
@@ -54,6 +91,8 @@ public partial class LayersPanel : UserControl
     public event EventHandler? MoveDownRequested;
     public event EventHandler<int>? LayerSelected;
     public event EventHandler<(int Index, bool Visible)>? VisibilityChanged;
+    public event EventHandler<float>? OpacityChanged;
+    public event EventHandler<BlendMode>? BlendModeChanged;
 
     public void SetEnabled(bool enabled)
     {
@@ -63,6 +102,8 @@ public partial class LayersPanel : UserControl
         DeleteButton.IsEnabled = enabled;
         UpButton.IsEnabled = enabled;
         DownButton.IsEnabled = enabled;
+        OpacitySlider.IsEnabled = enabled;
+        BlendModeCombo.IsEnabled = enabled;
     }
 
     /// <summary>
@@ -70,6 +111,7 @@ public partial class LayersPanel : UserControl
     /// </summary>
     public void Refresh(LayerDocument? document, bool canEdit)
     {
+        CommitPendingOpacity();
         _document = document;
         ClearThumbs();
         LayersHost.Children.Clear();
@@ -77,10 +119,12 @@ public partial class LayersPanel : UserControl
         if (document is null || document.Layers.Count == 0)
         {
             SetEnabled(false);
+            ActiveProps.IsVisible = false;
             return;
         }
 
         ApplyChrome(document, canEdit);
+        SyncActiveProps(document, canEdit);
 
         _suppressToggle = true;
         try
@@ -114,8 +158,10 @@ public partial class LayersPanel : UserControl
             return;
         }
 
+        CommitPendingOpacity();
         _document = document;
         ApplyChrome(document, canEdit);
+        SyncActiveProps(document, canEdit);
 
         // Storage index 0 is bottom; UI rows are top-first.
         for (var display = 0; display < document.Layers.Count; display++)
@@ -151,6 +197,53 @@ public partial class LayersPanel : UserControl
         DeleteButton.IsEnabled = canEdit && multi;
         UpButton.IsEnabled = canEdit && document.ActiveIndex < document.Layers.Count - 1;
         DownButton.IsEnabled = canEdit && document.ActiveIndex > 0;
+        OpacitySlider.IsEnabled = canEdit;
+        BlendModeCombo.IsEnabled = canEdit;
+    }
+
+    private void SyncActiveProps(LayerDocument document, bool canEdit)
+    {
+        ActiveProps.IsVisible = true;
+        var layer = document.ActiveLayer;
+        _suppressProps = true;
+        try
+        {
+            var pct = Math.Clamp(layer.Opacity, 0f, 1f) * 100f;
+            OpacitySlider.Value = pct;
+            OpacityValueText.Text = $"{(int)Math.Round(pct)}%";
+            var blendIndex = Array.FindIndex(BlendChoices, c => c.Mode == layer.BlendMode);
+            BlendModeCombo.SelectedIndex = blendIndex >= 0 ? blendIndex : 0;
+        }
+        finally
+        {
+            _suppressProps = false;
+            _opacityDirty = false;
+        }
+
+        OpacitySlider.IsEnabled = canEdit;
+        BlendModeCombo.IsEnabled = canEdit;
+    }
+
+    private void OnBlendModeSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressProps || BlendModeCombo.SelectedIndex < 0)
+            return;
+        var mode = BlendChoices[BlendModeCombo.SelectedIndex].Mode;
+        BlendModeChanged?.Invoke(this, mode);
+    }
+
+    private void OnOpacityPointerReleased(object? sender, PointerReleasedEventArgs e) =>
+        CommitPendingOpacity();
+
+    private void OnOpacityLostFocus(object? sender, RoutedEventArgs e) => CommitPendingOpacity();
+
+    private void CommitPendingOpacity()
+    {
+        if (!_opacityDirty || _suppressProps)
+            return;
+        _opacityDirty = false;
+        var opacity = (float)(Math.Clamp(OpacitySlider.Value, 0, 100) / 100.0);
+        OpacityChanged?.Invoke(this, opacity);
     }
 
     private void AddRow(LayerDocument document, int index)

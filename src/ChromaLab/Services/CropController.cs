@@ -19,7 +19,7 @@ using Avalonia;
 namespace ChromaLab.Services;
 
 /// <summary>
-/// Tracks crop drag state in image-local coordinates.
+/// Tracks a rectangular marquee in image-local coordinates (crop or filter Select).
 /// </summary>
 public sealed class CropController
 {

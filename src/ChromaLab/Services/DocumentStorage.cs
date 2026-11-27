@@ -23,10 +23,22 @@ using ChromaLab.Services.Ora;
 namespace ChromaLab.Services;
 
 /// <summary>
-/// File open/save helpers for layer documents and flattened stills.
+/// File open/save helpers for layer documents, flattened stills, and animations.
 /// </summary>
 internal static class DocumentStorage
 {
+    private static readonly HashSet<string> AnimationExtensions =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".gif",
+            ".webp",
+            ".avif",
+            ".jxl",
+        };
+
+    public static bool IsAnimationPath(string path) =>
+        AnimationExtensions.Contains(Path.GetExtension(path));
+
     public static (LayerDocument Doc, Animation? Anim) Load(string path)
     {
         if (OraCodec.IsOraPath(path))
@@ -35,7 +47,7 @@ internal static class DocumentStorage
         var image = Image.Load(path);
         var doc = LayerDocument.FromImage(image);
         Animation? anim = null;
-        if (path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+        if (IsAnimationPath(path))
         {
             try
             {
@@ -74,5 +86,12 @@ internal static class DocumentStorage
             image.Save(path);
         else
             image.Save(path, encoder);
+    }
+
+    public static void WriteAnimation(Animation animation, string path, IAnimationEncoder encoder)
+    {
+        ArgumentNullException.ThrowIfNull(animation);
+        ArgumentNullException.ThrowIfNull(encoder);
+        animation.Save(path, encoder);
     }
 }

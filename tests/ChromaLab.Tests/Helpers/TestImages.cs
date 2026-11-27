@@ -63,6 +63,18 @@ internal static class TestImages
         return path;
     }
 
+    public static string SaveAnimatedGif(string? directory = null)
+    {
+        var dir = directory ?? Path.Combine(Path.GetTempPath(), "chromalab-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, "anim.gif");
+        var frame0 = Solid(4, 4, Red);
+        var frame1 = Solid(4, 4, Blue);
+        var anim = new Animation([frame0, frame1], (short)10) { RepeatCount = 0 };
+        anim.Save(path, new GifEncoder());
+        return path;
+    }
+
     public sealed class TempDir : IDisposable
     {
         public string Path { get; } =

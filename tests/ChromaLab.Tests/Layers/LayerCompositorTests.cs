@@ -15,6 +15,7 @@
  */
 
 using ChromaFx.Core.Colors;
+using ChromaFx.Processing.Filters.Overlays;
 using ChromaLab.Layers;
 using ChromaLab.Tests.Helpers;
 
@@ -52,5 +53,27 @@ public class LayerCompositorTests
         var composite = LayerCompositor.Composite(doc);
         Assert.Equal(TestImages.Black, composite.PixelSpan[0]);
         Assert.Equal(TestImages.White, composite.PixelSpan[3 + 3 * 8]);
+    }
+
+    [Fact]
+    public void Opacity_And_Multiply_Affect_Composite()
+    {
+        var doc = new LayerDocument(2, 2);
+        doc.AddLayer(new RasterLayer("bg", TestImages.Solid(2, 2, TestImages.White)));
+        doc.AddLayer(
+            new RasterLayer("tint", TestImages.Solid(2, 2, TestImages.Red))
+            {
+                Opacity = 0.5f,
+                BlendMode = BlendMode.Multiply,
+            }
+        );
+        var composite = LayerCompositor.Composite(doc);
+        var pixel = composite[0, 0];
+        // Multiply red over white → red; 50% opacity softens G/B toward white's neighbors.
+        Assert.Equal(255, pixel.Red);
+        Assert.True(pixel.Green < 255);
+        Assert.True(pixel.Blue < 255);
+        Assert.NotEqual(TestImages.White, pixel);
+        Assert.NotEqual(TestImages.Red, pixel);
     }
 }

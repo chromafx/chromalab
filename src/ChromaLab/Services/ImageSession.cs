@@ -14,15 +14,19 @@
  * limitations under the License.
  */
 
+using System.Numerics;
 using Avalonia.Media.Imaging;
 using ChromaFx.Core;
+using ChromaFx.Core.Colors;
 using ChromaFx.IO.Encoders;
 using ChromaFx.Processing;
+using ChromaFx.Processing.Filters.Drawing;
 using ChromaFx.Processing.Numerics;
 using ChromaLab.Filters;
 using ChromaLab.Layers;
 using ChromaLab.Macros;
 using ChromaLab.Services.Ora;
+using Rectangle = ChromaFx.Processing.Numerics.Rectangle;
 
 namespace ChromaLab.Services;
 
@@ -48,6 +52,13 @@ public sealed class ImageSession : IDisposable
     private bool _comparing;
     private Animation? _animation;
     private bool _showingAnimationFrame;
+    private LayerDocument? _layerMoveUndo;
+    private int _layerMoveOriginX;
+    private int _layerMoveOriginY;
+    private LayerDocument? _paintUndo;
+    private int _paintLastX;
+    private int _paintLastY;
+    private bool _paintDrew;
 
     /// <summary>
     /// Raised after the working document or preview changes.
@@ -103,12 +114,15 @@ public sealed class ImageSession : IDisposable
         var ora = OraCodec.IsOraPath(path);
         LayerDocument? docSnap = ora ? _document.Clone() : null;
         Image? compositeSnap = ora ? null : _composite.Clone();
+        var animSnap = !ora ? TrySnapshotAnimationExport(compositeSnap!) : null;
 
         await Task.Run(
                 () =>
                 {
                     if (ora)
                         DocumentStorage.Write(docSnap!, null, path, encoder);
+                    else if (animSnap is not null && encoder is IAnimationEncoder animEncoder)
+                        DocumentStorage.WriteAnimation(animSnap, path, animEncoder);
                     else
                         DocumentStorage.WriteFile(compositeSnap!, path, encoder);
                 },
@@ -135,9 +149,35 @@ public sealed class ImageSession : IDisposable
 
         ArgumentNullException.ThrowIfNull(encoder);
         var snapshot = _composite.Clone();
-        await Task.Run(() => DocumentStorage.WriteFile(snapshot, path, encoder), cancellationToken)
+        var animSnap = TrySnapshotAnimationExport(snapshot);
+        await Task.Run(
+                () =>
+                {
+                    if (animSnap is not null && encoder is IAnimationEncoder animEncoder)
+                        DocumentStorage.WriteAnimation(animSnap, path, animEncoder);
+                    else
+                        DocumentStorage.WriteFile(snapshot, path, encoder);
+                },
+                cancellationToken
+            )
             .ConfigureAwait(true);
         cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>
+    /// When a multi-frame animation is attached and <paramref name="frame0"/> matches its size,
+    /// returns a copy with frame 0 replaced by the composite (edits apply to the first frame).
+    /// </summary>
+    private Animation? TrySnapshotAnimationExport(Image frame0)
+    {
+        if (_animation is not { Count: > 1 })
+            return null;
+        if (frame0.Width != _animation[0].Width || frame0.Height != _animation[0].Height)
+            return null;
+
+        var copy = new Animation(_animation);
+        copy[0] = frame0;
+        return copy;
     }
 
     /// <summary>
@@ -156,10 +196,46 @@ public sealed class ImageSession : IDisposable
     }
 
     /// <summary>
+    /// Maps a document-space rectangle onto the active layer's pixel bounds, or null if empty.
+    /// </summary>
+    public Rectangle? MapDocumentRectToActiveLayer(int docX, int docY, int width, int height)
+    {
+        if (_document is null || width < 1 || height < 1)
+            return null;
+
+        var layer = _document.ActiveLayer;
+        var localX = docX - layer.X;
+        var localY = docY - layer.Y;
+        var layerW = layer.Pixels.Width;
+        var layerH = layer.Pixels.Height;
+
+        var x0 = Math.Clamp(localX, 0, layerW);
+        var y0 = Math.Clamp(localY, 0, layerH);
+        var x1 = Math.Clamp(localX + width, 0, layerW);
+        var y1 = Math.Clamp(localY + height, 0, layerH);
+        var w = x1 - x0;
+        var h = y1 - y0;
+        if (w < 1 || h < 1)
+            return null;
+
+        return new Rectangle(x0, y0, w, h);
+    }
+
+    /// <summary>
     /// Clones the document, mutates the active layer on a worker, then commits undo + preview.
+    /// </summary>
+    public Task MutateAsync(
+        Action<IImageProcessingContext> action,
+        CancellationToken cancellationToken = default
+    ) => MutateAsync(action, targetLocation: null, cancellationToken);
+
+    /// <summary>
+    /// Like <see cref="MutateAsync(Action{IImageProcessingContext}, CancellationToken)"/> but
+    /// limits filters to a layer-local region (<c>Image.Mutate(op, region)</c>).
     /// </summary>
     public async Task MutateAsync(
         Action<IImageProcessingContext> action,
+        Rectangle? targetLocation,
         CancellationToken cancellationToken = default
     )
     {
@@ -169,12 +245,13 @@ public sealed class ImageSession : IDisposable
         EndPreview();
         var undoSnapshot = _document.Clone();
         var work = _document.Clone();
+        var region = targetLocation ?? default;
 
         var composite = await Task.Run(
                 () =>
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    work.ActiveLayer.Pixels.Mutate(action);
+                    work.ActiveLayer.Pixels.Mutate(action, region);
                     return work.Composite();
                 },
                 cancellationToken
@@ -194,8 +271,18 @@ public sealed class ImageSession : IDisposable
     /// Runs <paramref name="action"/> on a clone of the active layer and updates only the
     /// display bitmap (full composite with that preview layer). Does not touch undo/redo or dirty.
     /// </summary>
+    public Task PreviewAsync(
+        Action<IImageProcessingContext> action,
+        CancellationToken cancellationToken = default
+    ) => PreviewAsync(action, targetLocation: null, cancellationToken);
+
+    /// <summary>
+    /// Like <see cref="PreviewAsync(Action{IImageProcessingContext}, CancellationToken)"/> with
+    /// an optional layer-local filter region.
+    /// </summary>
     public async Task PreviewAsync(
         Action<IImageProcessingContext> action,
+        Rectangle? targetLocation,
         CancellationToken cancellationToken = default
     )
     {
@@ -218,11 +305,12 @@ public sealed class ImageSession : IDisposable
                 return;
 
             var work = _document.Clone();
+            var region = targetLocation ?? default;
             var composite = await Task.Run(
                     () =>
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        work.ActiveLayer.Pixels.Mutate(action);
+                        work.ActiveLayer.Pixels.Mutate(action, region);
                         cancellationToken.ThrowIfCancellationRequested();
                         return work.Composite();
                     },
@@ -299,10 +387,252 @@ public sealed class ImageSession : IDisposable
             throw new InvalidOperationException("No image loaded.");
 
         ArgumentNullException.ThrowIfNull(edit);
+        CancelActiveLayerMove(commit: false);
+        CancelPaintStroke(commit: false);
         EndPreview();
         _history.PushUndo(_document.Clone());
         edit(_document);
         IsDirty = true;
+        CommitDisplay(SessionChangeKind.Full);
+    }
+
+    /// <summary>True while a Move-tool drag is in progress.</summary>
+    public bool IsMovingActiveLayer => _layerMoveUndo is not null;
+
+    /// <summary>
+    /// Starts dragging the active layer offset. Undo is recorded on
+    /// <see cref="EndActiveLayerMove"/> if the offset changed.
+    /// </summary>
+    public void BeginActiveLayerMove()
+    {
+        if (_document is null)
+            throw new InvalidOperationException("No image loaded.");
+        if (_layerMoveUndo is not null)
+            return;
+
+        EndPreview();
+        _layerMoveUndo = _document.Clone();
+        _layerMoveOriginX = _document.ActiveLayer.X;
+        _layerMoveOriginY = _document.ActiveLayer.Y;
+    }
+
+    /// <summary>
+    /// Sets active-layer offset to origin + document-space delta (live, no undo yet).
+    /// </summary>
+    public void UpdateActiveLayerMove(int deltaX, int deltaY)
+    {
+        if (_document is null || _layerMoveUndo is null)
+            return;
+
+        _document.ActiveLayer.X = _layerMoveOriginX + deltaX;
+        _document.ActiveLayer.Y = _layerMoveOriginY + deltaY;
+        RebuildComposite();
+        RefreshPreview();
+        RaiseChanged(SessionChangeKind.PreviewOnly);
+    }
+
+    /// <summary>
+    /// Commits the move (one undo) or discards if the offset did not change.
+    /// </summary>
+    public bool EndActiveLayerMove()
+    {
+        if (_document is null || _layerMoveUndo is null)
+            return false;
+
+        var changed =
+            _document.ActiveLayer.X != _layerMoveOriginX
+            || _document.ActiveLayer.Y != _layerMoveOriginY;
+        if (changed)
+        {
+            _history.PushUndo(_layerMoveUndo);
+            IsDirty = true;
+        }
+
+        _layerMoveUndo = null;
+        CommitDisplay(SessionChangeKind.Full);
+        return changed;
+    }
+
+    /// <summary>
+    /// Cancels an in-progress move. When <paramref name="commit"/> is false, restores origin.
+    /// </summary>
+    public void CancelActiveLayerMove(bool commit = false)
+    {
+        if (_layerMoveUndo is null || _document is null)
+            return;
+
+        if (commit)
+        {
+            EndActiveLayerMove();
+            return;
+        }
+
+        _document.ActiveLayer.X = _layerMoveOriginX;
+        _document.ActiveLayer.Y = _layerMoveOriginY;
+        _layerMoveUndo = null;
+        CommitDisplay(SessionChangeKind.Full);
+    }
+
+    /// <summary>Nudge active layer by pixels (one undo step).</summary>
+    public void NudgeActiveLayer(int deltaX, int deltaY)
+    {
+        if (_document is null)
+            throw new InvalidOperationException("No image loaded.");
+        if (deltaX == 0 && deltaY == 0)
+            return;
+
+        EditDocument(d =>
+        {
+            d.ActiveLayer.X += deltaX;
+            d.ActiveLayer.Y += deltaY;
+        });
+    }
+
+    /// <summary>True while a pencil stroke is in progress.</summary>
+    public bool IsPainting => _paintUndo is not null;
+
+    /// <summary>
+    /// Maps document coordinates onto the active layer, or false if outside the layer.
+    /// </summary>
+    public bool TryMapDocumentToActiveLayer(int docX, int docY, out int layerX, out int layerY)
+    {
+        layerX = 0;
+        layerY = 0;
+        if (_document is null)
+            return false;
+
+        var layer = _document.ActiveLayer;
+        layerX = docX - layer.X;
+        layerY = docY - layer.Y;
+        return layerX >= 0
+            && layerY >= 0
+            && layerX < layer.Pixels.Width
+            && layerY < layer.Pixels.Height;
+    }
+
+    /// <summary>Samples the current composite at document coordinates.</summary>
+    public bool TrySampleComposite(int docX, int docY, out Color color)
+    {
+        color = default;
+        if (_composite is null)
+            return false;
+        if (docX < 0 || docY < 0 || docX >= _composite.Width || docY >= _composite.Height)
+            return false;
+        color = _composite.GetRowSpan(docY)[docX];
+        return true;
+    }
+
+    /// <summary>
+    /// Flood-fills the active layer at a document-space seed (optional filter region).
+    /// </summary>
+    public bool FloodFillActiveLayer(
+        Color color,
+        int docX,
+        int docY,
+        Rectangle? targetLocation = null
+    )
+    {
+        if (_document is null)
+            throw new InvalidOperationException("No image loaded.");
+        if (!TryMapDocumentToActiveLayer(docX, docY, out var lx, out var ly))
+            return false;
+
+        EditDocument(d =>
+        {
+            var region = targetLocation ?? default;
+            d.ActiveLayer.Pixels.Mutate(ctx => ctx.FloodFill(color, lx, ly), region);
+        });
+        return true;
+    }
+
+    /// <summary>Starts a pencil stroke at a document-space point.</summary>
+    public bool BeginPaintStroke(Color color, int docX, int docY, int strokeWidth = 1)
+    {
+        if (_document is null)
+            throw new InvalidOperationException("No image loaded.");
+        if (_paintUndo is not null)
+            return false;
+        if (!TryMapDocumentToActiveLayer(docX, docY, out var lx, out var ly))
+            return false;
+
+        CancelActiveLayerMove(commit: false);
+        EndPreview();
+        _paintUndo = _document.Clone();
+        _paintLastX = lx;
+        _paintLastY = ly;
+        var width = Math.Max(1, strokeWidth);
+        _document.ActiveLayer.Pixels.Mutate(ctx =>
+            ctx.DrawRectangle(color, filled: true, new Rectangle(lx, ly, width, width))
+        );
+        _paintDrew = true;
+        RebuildComposite();
+        RefreshPreview();
+        RaiseChanged(SessionChangeKind.PreviewOnly);
+        return true;
+    }
+
+    /// <summary>Extends the pencil stroke to a document-space point.</summary>
+    public void AppendPaintStroke(Color color, int docX, int docY, int strokeWidth = 1)
+    {
+        if (_document is null || _paintUndo is null)
+            return;
+        if (!TryMapDocumentToActiveLayer(docX, docY, out var lx, out var ly))
+            return;
+
+        var width = Math.Max(1, strokeWidth);
+        if (lx == _paintLastX && ly == _paintLastY && _paintDrew)
+            return;
+
+        _document.ActiveLayer.Pixels.Mutate(ctx =>
+            ctx.Apply(
+                new Polyline(color, new Vector2(_paintLastX, _paintLastY), new Vector2(lx, ly))
+                {
+                    StrokeWidth = width,
+                }
+            )
+        );
+        _paintLastX = lx;
+        _paintLastY = ly;
+        _paintDrew = true;
+        RebuildComposite();
+        RefreshPreview();
+        RaiseChanged(SessionChangeKind.PreviewOnly);
+    }
+
+    /// <summary>Commits the pencil stroke (one undo) if any paint was applied.</summary>
+    public bool EndPaintStroke()
+    {
+        if (_document is null || _paintUndo is null)
+            return false;
+
+        var changed = _paintDrew;
+        if (changed)
+        {
+            _history.PushUndo(_paintUndo);
+            IsDirty = true;
+        }
+
+        _paintUndo = null;
+        _paintDrew = false;
+        CommitDisplay(SessionChangeKind.Full);
+        return changed;
+    }
+
+    /// <summary>Cancels an in-progress pencil stroke.</summary>
+    public void CancelPaintStroke(bool commit = false)
+    {
+        if (_paintUndo is null || _document is null)
+            return;
+
+        if (commit)
+        {
+            EndPaintStroke();
+            return;
+        }
+
+        _document = _paintUndo;
+        _paintUndo = null;
+        _paintDrew = false;
         CommitDisplay(SessionChangeKind.Full);
     }
 
@@ -526,6 +856,9 @@ public sealed class ImageSession : IDisposable
     public void Dispose()
     {
         EndPreview();
+        _layerMoveUndo = null;
+        _paintUndo = null;
+        _paintDrew = false;
         _preview?.Dispose();
         _preview = null;
         _history.Clear();
@@ -547,6 +880,9 @@ public sealed class ImageSession : IDisposable
     )
     {
         EndPreview();
+        _layerMoveUndo = null;
+        _paintUndo = null;
+        _paintDrew = false;
         _preview?.Dispose();
         _preview = null;
         if (clearHistory)

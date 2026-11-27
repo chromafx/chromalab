@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-using ChromaFx.Core.Colors;
 using ChromaFx.IO.Encoders;
 using ChromaLab.Services;
 using ChromaLab.Tests.Helpers;
@@ -45,6 +44,20 @@ public class DocumentStorageTests
         Assert.Equal(6, doc.Height);
         Assert.Single(doc.Layers);
         // Single-frame GIF may or may not yield a multi-frame Animation; document remains usable.
+    }
+
+    [Fact]
+    public void Load_AnimatedGif_Attaches_MultiFrame_Animation()
+    {
+        using var temp = new TestImages.TempDir();
+        var path = TestImages.SaveAnimatedGif(temp.Path);
+        var (doc, anim) = DocumentStorage.Load(path);
+        Assert.Equal(4, doc.Width);
+        Assert.Equal(4, doc.Height);
+        Assert.NotNull(anim);
+        Assert.Equal(2, anim!.Count);
+        Assert.Equal(TestImages.Red, anim[0][0, 0]);
+        Assert.Equal(TestImages.Blue, anim[1][0, 0]);
     }
 
     [Fact]
