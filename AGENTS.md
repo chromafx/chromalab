@@ -10,11 +10,11 @@ Avalonia desktop **image editor** powered by the sibling ChromaFx library (also 
 | `Assets/` | App icons: `icon.png` (UI), `icon.ico` (Windows exe + window), `icon.icns` (macOS `.app`, not an AvaloniaResource) |
 | `packaging/` | Release wrappers: `pack-macos.sh` (`.app` + icns), `pack-linux.sh` (`.desktop` + PNG), `generate-icns.sh` |
 | `Layers/` | `RasterLayer`, `LayerDocument`, `LayerCompositor` — flat stack; filters target active layer |
-| `Services/ImageSession.cs` | Document session façade; `SessionChangeKind` for targeted UI refresh; preview coalesce; hold-to-compare; GIF play-only preview |
+| `Services/ImageSession.cs` | Document session façade; `SessionChangeKind` for targeted UI refresh; preview coalesce; hold-to-compare; anim play-only preview |
 | `Services/DocumentHistory.cs` | Undo/redo stacks (used by `ImageSession`) |
-| `Services/DocumentStorage.cs` | Open/save/ORA/GIF load helpers |
+| `Services/DocumentStorage.cs` | Open/save/ORA/anim load helpers |
 | `Services/CropController.cs` | Crop drag/rect state for the canvas tool |
-| `MainWindow.Animation.cs` | GIF play/pause timer; frame status |
+| `MainWindow.Animation.cs` | Anim play/pause timer; frame status |
 | `Services/PreviewViewport.cs` | Zoom / pan / fit for the preview scroll host |
 | `Services/ImageFileTypes.cs` | Shared open/drop extensions + file picker type |
 | `Services/MacroFileTypes.cs` | Macro `*.chromafx-macro.json` picker type |
@@ -35,7 +35,7 @@ Avalonia desktop **image editor** powered by the sibling ChromaFx library (also 
 | `Controls/FilterInspector` | Right-hand params panel (select → tweak → Apply); Randomize; variant strip; Alt-click center hint |
 | `Controls/FilterCatalogView` | Searchable left-rail filter browser |
 | `Controls/LayersPanel` | Layers list with thumbs, visibility, reorder |
-| `MainWindow` (+ `.Document` / `.Filters` / `.Canvas` / `.Layers` / `.Macros` partials) | Editor shell; document IO; filters; viewport/crop; layers; macro record/run |
+| `MainWindow` (+ `.Document` / `.Filters` / `.Canvas` / `.Layers` / `.Macros` / `.Paint` / `.Animation` partials) | Editor shell; document IO; filters; viewport/crop/move/select; layers; paint; anim; macros |
 | `tests/ChromaLab.Tests/` | Headless xunit.v3 (filters, macros, layers, ORA, session) |
 | `.github/workflows/ci.yml` | PR/master: `dotnet build` + `dotnet test` with `UseLocalChromaFx=false` |
 | `.github/workflows/release.yml` | Tag `v*.*.*` → self-contained zips (`win-x64`, `osx-arm64`, `linux-x64`) |

@@ -8,7 +8,7 @@ Built with **Avalonia**. Local builds use **ProjectReferences** into a sibling `
 
 ## Download
 
-Self-contained zips for **win-x64**, **osx-arm64**, and **linux-x64** are on the [Releases](https://github.com/chromafx/chromalab/releases) page (current: **v0.4.0**).
+Self-contained zips for **win-x64**, **osx-arm64**, and **linux-x64** are on the [Releases](https://github.com/chromafx/chromalab/releases) page (current: **v0.5.0**).
 
 - **Windows** — unzip and run `ChromaLab.exe` (embedded app icon).
 - **macOS** — unzip and open `ChromaLab.app` (Dock/Finder icon from `Assets/icon.icns`).
@@ -17,9 +17,7 @@ Self-contained zips for **win-x64**, **osx-arm64**, and **linux-x64** are on the
 ## Requirements
 
 - .NET 10 SDK (or newer with roll-forward) — for building from source
-- For local dogfood: clone [chromafx](https://github.com/chromafx/chromafx) as a sibling `../chromafx` directory
-
-Native WebP/AVIF/JPEG XL open/save is wired in (startup registers codecs + status-bar readiness). Local dogfood needs RID assets from sibling `chromafx/native/build.sh`; release builds use the NuGet package. Managed formats work without that.
+- Local dogfood: sibling [chromafx](https://github.com/chromafx/chromafx) at `../chromafx`; run `chromafx/native/build.sh` for WebP/AVIF/JXL RID assets (release zips use NuGet Native)
 
 ## Run from source
 
@@ -62,7 +60,7 @@ CI runs the same against NuGet ChromaFx (`UseLocalChromaFx=false`) on PRs and `m
 
 ## Status
 
-Release **v0.4.0** (pinned ChromaFx **0.6.7**). Master ahead of that zip: Native anim dogfood, Select/Move/paint, Native startup probe — candidate Lab **v0.5.0**.
+**v0.5.0** · ChromaFx **0.6.7**.
 
 ## License
 
