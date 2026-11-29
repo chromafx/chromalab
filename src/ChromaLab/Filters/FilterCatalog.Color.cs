@@ -20,6 +20,7 @@ using ChromaFx.PixelArt;
 using ChromaFx.Processing;
 using ChromaFx.Processing.Filters;
 using ChromaFx.Processing.Filters.ColorMatrix;
+using ChromaFx.Processing.Filters.ColorMatrix.ColorBlindness;
 using ChromaFx.Processing.Filters.Resampling;
 using ChromaFx.Retro;
 using ChromaFx.Retro.Filters;
@@ -51,6 +52,14 @@ public static partial class FilterCatalog
             Instant("red-channel", "Color", "Red channel", c => c.Apply(new RedChannel())),
             Instant("green-channel", "Color", "Green channel", c => c.Apply(new GreenChannel())),
             Instant("blue-channel", "Color", "Blue channel", c => c.Apply(new BlueChannel())),
+            Instant("protanopia", "Color", "Protanopia", c => c.Apply(new Protanopia())),
+            Instant("protanomaly", "Color", "Protanomaly", c => c.Apply(new Protanomaly())),
+            Instant("deuteranopia", "Color", "Deuteranopia", c => c.Apply(new Deuteranopia())),
+            Instant("deuteranomaly", "Color", "Deuteranomaly", c => c.Apply(new Deuteranomaly())),
+            Instant("tritanopia", "Color", "Tritanopia", c => c.Apply(new Tritanopia())),
+            Instant("tritanomaly", "Color", "Tritanomaly", c => c.Apply(new Tritanomaly())),
+            Instant("achromatopsia", "Color", "Achromatopsia", c => c.Apply(new Achromatopsia())),
+            Instant("achromatomaly", "Color", "Achromatomaly", c => c.Apply(new Achromatomaly())),
             Parametric(
                 "saturation",
                 "Color",

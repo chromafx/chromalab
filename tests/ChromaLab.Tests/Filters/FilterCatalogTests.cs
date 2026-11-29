@@ -58,4 +58,28 @@ public class FilterCatalogTests
             );
         }
     }
+
+    [Fact]
+    public void ColorBlindness_Filters_Are_Registered()
+    {
+        string[] expected =
+        [
+            "protanopia",
+            "protanomaly",
+            "deuteranopia",
+            "deuteranomaly",
+            "tritanopia",
+            "tritanomaly",
+            "achromatopsia",
+            "achromatomaly",
+        ];
+        var ids = FilterCatalog.All.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var id in expected)
+        {
+            Assert.True(ids.Contains(id), $"Missing color-blindness filter '{id}'.");
+            var entry = FilterCatalog.All.First(e => e.Id == id);
+            Assert.Equal("Color", entry.Group);
+            Assert.Empty(entry.Params);
+        }
+    }
 }
