@@ -267,4 +267,102 @@ public class ImageSessionTests
             Assert.True(session.TrySampleComposite(0, 0, out var sampled));
             Assert.Equal(TestImages.Red, sampled);
         });
+
+    [Fact]
+    public Task SaveAsync_Clears_Dirty_And_Rebinds_Path() =>
+        RunSession(async () =>
+        {
+            using var temp = new TestImages.TempDir();
+            var path = TestImages.SavePng(TestImages.Solid(8, 8, TestImages.Orange), temp.Path);
+            using var session = new ImageSession();
+            await session.OpenAsync(path).ConfigureAwait(false);
+
+            await session
+                .MutateAsync(ctx =>
+                {
+                    var invert = FilterCatalog.All.First(e => e.Id == "invert");
+                    invert.Apply(ctx, invert.CreateDefaultValues());
+                })
+                .ConfigureAwait(false);
+            Assert.True(session.IsDirty);
+
+            var saveAs = Path.Combine(temp.Path, "saved.png");
+            await session.SaveAsync(saveAs, new PngEncoder()).ConfigureAwait(false);
+            Assert.False(session.IsDirty);
+            Assert.Equal(saveAs, session.Path);
+
+            var reloaded = Image.Load(saveAs);
+            Assert.Equal(8, reloaded.Width);
+            Assert.NotEqual(TestImages.Orange, reloaded[0, 0]);
+        });
+
+    [Fact]
+    public Task ExportAsync_Writes_Copy_Without_Changing_Path_Or_Dirty() =>
+        RunSession(async () =>
+        {
+            using var temp = new TestImages.TempDir();
+            var path = TestImages.SavePng(TestImages.Solid(6, 6, TestImages.Yellow), temp.Path);
+            using var session = new ImageSession();
+            await session.OpenAsync(path).ConfigureAwait(false);
+
+            await session
+                .MutateAsync(ctx =>
+                {
+                    var invert = FilterCatalog.All.First(e => e.Id == "invert");
+                    invert.Apply(ctx, invert.CreateDefaultValues());
+                })
+                .ConfigureAwait(false);
+            Assert.True(session.IsDirty);
+
+            var exportPath = Path.Combine(temp.Path, "export.png");
+            await session.ExportAsync(exportPath, new PngEncoder()).ConfigureAwait(false);
+            Assert.True(session.IsDirty);
+            Assert.Equal(path, session.Path);
+            Assert.True(File.Exists(exportPath));
+        });
+
+    [Fact]
+    public Task SaveAsync_And_ExportAsync_Throw_When_Empty() =>
+        RunSession(async () =>
+        {
+            using var session = new ImageSession();
+            var ct = TestContext.Current.CancellationToken;
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                session.SaveAsync("/tmp/nope.png", new PngEncoder(), ct)
+            );
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                session.ExportAsync("/tmp/nope.png", new PngEncoder(), ct)
+            );
+        });
+
+    [Fact]
+    public Task Compare_Shows_Original_And_Similarity_Label() =>
+        RunSession(async () =>
+        {
+            using var temp = new TestImages.TempDir();
+            var path = TestImages.SavePng(TestImages.Solid(8, 8, TestImages.Red), temp.Path);
+            using var session = new ImageSession();
+            await session.OpenAsync(path).ConfigureAwait(false);
+
+            Assert.Equal("PSNR ∞ · SSIM 1.000", session.SimilarityVsOriginalLabel());
+
+            await session
+                .MutateAsync(ctx =>
+                {
+                    var invert = FilterCatalog.All.First(e => e.Id == "invert");
+                    invert.Apply(ctx, invert.CreateDefaultValues());
+                })
+                .ConfigureAwait(false);
+
+            var label = session.SimilarityVsOriginalLabel();
+            Assert.NotNull(label);
+            Assert.DoesNotContain('∞', label);
+            Assert.Contains("PSNR", label);
+            Assert.Contains("SSIM", label);
+
+            session.BeginCompare();
+            Assert.True(session.IsComparing);
+            session.EndCompare();
+            Assert.False(session.IsComparing);
+        });
 }
