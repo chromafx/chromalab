@@ -113,11 +113,11 @@ public partial class LayersPanel : UserControl
     {
         CommitPendingOpacity();
         _document = document;
-        ClearThumbs();
         LayersHost.Children.Clear();
 
         if (document is null || document.Layers.Count == 0)
         {
+            ClearThumbs();
             SetEnabled(false);
             ActiveProps.IsVisible = false;
             return;
@@ -136,6 +136,8 @@ public partial class LayersPanel : UserControl
         {
             _suppressToggle = false;
         }
+
+        PruneThumbs(document.Layers.Count);
     }
 
     /// <summary>
@@ -340,8 +342,23 @@ public partial class LayersPanel : UserControl
 
     private WriteableBitmap? GetOrBuildThumb(int index, FxImage pixels)
     {
+        if (
+            _thumbCache.TryGetValue(index, out var cached)
+            && ReferenceEquals(cached.Pixels, pixels)
+            && cached.W == pixels.Width
+            && cached.H == pixels.Height
+        )
+            return cached.Bmp;
+
         try
         {
+            if (_thumbCache.TryGetValue(index, out var stale))
+            {
+                _ownedThumbs.Remove(stale.Bmp);
+                stale.Bmp.Dispose();
+                _thumbCache.Remove(index);
+            }
+
             var bmp = AvaloniaImageBridge.ToThumbnailBitmap(pixels, ThumbSize);
             _ownedThumbs.Add(bmp);
             _thumbCache[index] = (pixels, pixels.Width, pixels.Height, bmp);
@@ -350,6 +367,27 @@ public partial class LayersPanel : UserControl
         catch
         {
             return null;
+        }
+    }
+
+    private void PruneThumbs(int layerCount)
+    {
+        List<int>? staleKeys = null;
+        foreach (var key in _thumbCache.Keys)
+        {
+            if (key < 0 || key >= layerCount)
+                (staleKeys ??= []).Add(key);
+        }
+
+        if (staleKeys is null)
+            return;
+
+        foreach (var key in staleKeys)
+        {
+            if (!_thumbCache.Remove(key, out var stale))
+                continue;
+            _ownedThumbs.Remove(stale.Bmp);
+            stale.Bmp.Dispose();
         }
     }
 

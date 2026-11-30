@@ -252,7 +252,7 @@ public sealed class ImageSession : IDisposable
         var work = _document.Clone();
         var region = targetLocation ?? default;
 
-        var composite = await Task.Run(
+        await Task.Run(
                 () =>
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -262,7 +262,6 @@ public sealed class ImageSession : IDisposable
                         work.ActiveLayer.Pixels.Height,
                         "Filter"
                     );
-                    return work.Composite();
                 },
                 cancellationToken
             )
@@ -271,7 +270,11 @@ public sealed class ImageSession : IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         _history.PushUndo(undoSnapshot);
         _document = work;
-        _composite = composite;
+        if (
+            _composite is null
+            || !LayerCompositor.CompositeInto(work, _composite)
+        )
+            _composite = work.Composite();
         IsDirty = true;
         RefreshPreview();
         RaiseChanged(SessionChangeKind.Full);
@@ -742,12 +745,11 @@ public sealed class ImageSession : IDisposable
         var undoSnapshot = _document;
         var work = _document.Clone();
 
-        var composite = await Task.Run(
+        await Task.Run(
                 () =>
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     MacroRunner.Apply(work.ActiveLayer.Pixels, macro, cancellationToken);
-                    return work.Composite();
                 },
                 cancellationToken
             )
@@ -756,7 +758,11 @@ public sealed class ImageSession : IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         _history.PushUndo(undoSnapshot);
         _document = work;
-        _composite = composite;
+        if (
+            _composite is null
+            || !LayerCompositor.CompositeInto(work, _composite)
+        )
+            _composite = work.Composite();
         IsDirty = true;
         RefreshPreview();
         RaiseChanged(SessionChangeKind.Full);
