@@ -998,7 +998,22 @@ public sealed class ImageSession : IDisposable
         RaiseChanged(kind);
     }
 
-    private void RebuildComposite() => _composite = _document?.Composite();
+    private void RebuildComposite()
+    {
+        if (_document is null)
+        {
+            _composite = null;
+            return;
+        }
+
+        if (
+            _composite is not null
+            && LayerCompositor.CompositeInto(_document, _composite)
+        )
+            return;
+
+        _composite = _document.Composite();
+    }
 
     private Image EnsurePreviewScratch(int width, int height)
     {
