@@ -44,22 +44,26 @@ internal static class DocumentStorage
         if (OraCodec.IsOraPath(path))
             return (OraCodec.Read(path), null);
 
-        var image = Image.Load(path);
-        var doc = LayerDocument.FromImage(image);
-        Animation? anim = null;
+        // Prefer a single animation decode for gif/webp/avif/jxl (frame 0 → document).
         if (IsAnimationPath(path))
         {
             try
             {
-                anim = Animation.Load(path);
+                var anim = Animation.Load(path, LabDecodeLimits.Interactive);
+                if (anim.Count > 0)
+                {
+                    var doc = LayerDocument.FromImage(anim[0].Clone());
+                    return (doc, anim);
+                }
             }
             catch
             {
-                // Still document remains usable if animation decode fails.
+                // Fall through to still Image.Load.
             }
         }
 
-        return (doc, anim);
+        var image = Image.Load(path, LabDecodeLimits.Interactive);
+        return (LayerDocument.FromImage(image), null);
     }
 
     public static void Write(

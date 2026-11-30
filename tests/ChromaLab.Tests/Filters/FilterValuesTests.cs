@@ -76,13 +76,27 @@ public class FilterValuesTests
     }
 
     [Fact]
-    public void FromDictionary_Missing_Keys_Keep_Defaults()
+    public void FromDictionary_Defaults_Clamp_And_Reject_NonFinite()
     {
-        var restored = FilterValues.FromDictionary(
+        var partial = FilterValues.FromDictionary(
             SampleParams,
             new Dictionary<string, object?> { ["size"] = 32 }
         );
-        Assert.Equal(0.35f, restored.GetFloat("amount"), 3);
-        Assert.Equal(32, restored.GetInt("size"));
+        Assert.Equal(0.35f, partial.GetFloat("amount"), 3);
+        Assert.Equal(32, partial.GetInt("size"));
+
+        var clamped = FilterValues.FromDictionary(
+            SampleParams,
+            new Dictionary<string, object?> { ["amount"] = 9.5, ["size"] = 999 }
+        );
+        Assert.Equal(1f, clamped.GetFloat("amount"), 3);
+        Assert.Equal(64, clamped.GetInt("size"));
+
+        Assert.Throws<InvalidDataException>(() =>
+            FilterValues.FromDictionary(
+                SampleParams,
+                new Dictionary<string, object?> { ["amount"] = float.NaN }
+            )
+        );
     }
 }

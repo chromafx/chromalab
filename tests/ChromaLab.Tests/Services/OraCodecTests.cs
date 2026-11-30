@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+using System.IO.Compression;
+using System.Text;
 using ChromaFx.Core.Colors;
 using ChromaLab.Layers;
 using ChromaLab.Services.Ora;
@@ -54,5 +56,57 @@ public class OraCodecTests
         Assert.Equal(0.75f, loaded.Layers[1].Opacity, 3);
         Assert.Equal(8, loaded.Layers[1].Pixels.Width);
         Assert.Equal(8, loaded.Layers[1].Pixels.Height);
+    }
+
+    [Fact]
+    public void Read_Rejects_Huge_Canvas()
+    {
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var mime = zip.CreateEntry("mimetype", CompressionLevel.NoCompression);
+            using (var w = new StreamWriter(mime.Open()))
+                w.Write(OraCodec.MimeType);
+
+            var stack = zip.CreateEntry("stack.xml");
+            using (var w = new StreamWriter(stack.Open()))
+                w.Write(
+                    """
+                    <?xml version="1.0"?>
+                    <image w="2000000000" h="2000000000">
+                      <stack/>
+                    </image>
+                    """
+                );
+        }
+
+        ms.Position = 0;
+        Assert.ThrowsAny<Exception>(() => OraCodec.Read(ms));
+    }
+
+    [Fact]
+    public void Read_Rejects_Deep_Stack_Nesting()
+    {
+        var sb = new StringBuilder();
+        sb.Append("""<?xml version="1.0"?><image w="8" h="8">""");
+        for (var i = 0; i < 40; i++)
+            sb.Append("<stack>");
+        for (var i = 0; i < 40; i++)
+            sb.Append("</stack>");
+        sb.Append("</image>");
+
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var mime = zip.CreateEntry("mimetype", CompressionLevel.NoCompression);
+            using (var w = new StreamWriter(mime.Open()))
+                w.Write(OraCodec.MimeType);
+            var stack = zip.CreateEntry("stack.xml");
+            using (var w = new StreamWriter(stack.Open()))
+                w.Write(sb.ToString());
+        }
+
+        ms.Position = 0;
+        Assert.ThrowsAny<Exception>(() => OraCodec.Read(ms));
     }
 }

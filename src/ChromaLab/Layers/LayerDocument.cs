@@ -85,6 +85,23 @@ public sealed class LayerDocument
 
     public Image Composite() => LayerCompositor.Composite(this);
 
+    /// <summary>
+    /// Approximate RGBA storage for distinct layer images (shared refs counted once).
+    /// </summary>
+    public long ApproximatePixelBytes()
+    {
+        long total = 0;
+        var seen = new HashSet<Image>(ReferenceEqualityComparer.Instance);
+        foreach (var layer in _layers)
+        {
+            if (!seen.Add(layer.Pixels))
+                continue;
+            total += (long)layer.Pixels.Width * layer.Pixels.Height * 4L;
+        }
+
+        return total;
+    }
+
     public LayerDocument Clone()
     {
         var copy = new LayerDocument(Width, Height);
@@ -94,9 +111,45 @@ public sealed class LayerDocument
         return copy;
     }
 
+    /// <summary>
+    /// Preview helper: deep-copies only the active layer; other layers are shared by reference
+    /// (composite/blend paths only read them).
+    /// </summary>
+    public LayerDocument CloneForActivePreview()
+    {
+        var copy = new LayerDocument(Width, Height);
+        var active = Math.Clamp(_activeIndex, 0, Math.Max(0, _layers.Count - 1));
+        for (var i = 0; i < _layers.Count; i++)
+        {
+            copy._layers.Add(
+                i == active
+                    ? _layers[i].Clone()
+                    : new RasterLayer(_layers[i].Name, _layers[i].Pixels)
+                    {
+                        Visible = _layers[i].Visible,
+                        Opacity = _layers[i].Opacity,
+                        X = _layers[i].X,
+                        Y = _layers[i].Y,
+                        BlendMode = _layers[i].BlendMode,
+                    }
+            );
+        }
+
+        copy._activeIndex = active;
+        return copy;
+    }
+
+    public const int MaxLayers = 256;
+
+    /// <summary>Cap on sum of distinct layer pixel counts (matches ORA import budget).</summary>
+    public const long MaxTotalLayerPixels = 128_000_000;
+
     public void AddLayer(RasterLayer layer, bool makeActive = true)
     {
         ArgumentNullException.ThrowIfNull(layer);
+        if (_layers.Count >= MaxLayers)
+            throw new InvalidOperationException($"Document already has MaxLayers ({MaxLayers}).");
+        EnsureLayerPixelBudget(layer.Pixels);
         _layers.Add(layer);
         if (makeActive)
             _activeIndex = _layers.Count - 1;
@@ -111,11 +164,33 @@ public sealed class LayerDocument
 
     public RasterLayer DuplicateActive()
     {
+        if (_layers.Count >= MaxLayers)
+            throw new InvalidOperationException($"Document already has MaxLayers ({MaxLayers}).");
+        EnsureLayerPixelBudget(ActiveLayer.Pixels);
         var clone = ActiveLayer.Clone();
         clone.Name = ActiveLayer.Name + " copy";
         _layers.Insert(ActiveIndex + 1, clone);
         _activeIndex++;
         return clone;
+    }
+
+    private void EnsureLayerPixelBudget(Image additional)
+    {
+        long total = (long)additional.Width * additional.Height;
+        var seen = new HashSet<Image>(ReferenceEqualityComparer.Instance) { additional };
+        foreach (var layer in _layers)
+        {
+            if (!seen.Add(layer.Pixels))
+                continue;
+            total += (long)layer.Pixels.Width * layer.Pixels.Height;
+            if (total > MaxTotalLayerPixels)
+                break;
+        }
+
+        if (total > MaxTotalLayerPixels)
+            throw new InvalidOperationException(
+                $"Document would exceed MaxTotalLayerPixels ({MaxTotalLayerPixels})."
+            );
     }
 
     /// <summary>Removes the active layer. Keeps at least one layer.</summary>

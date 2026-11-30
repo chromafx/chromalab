@@ -35,23 +35,18 @@ public class DocumentStorageTests
     }
 
     [Fact]
-    public void Load_Gif_Opens_Frame0_Still_And_May_Attach_Animation()
+    public void Load_Gif_Still_And_Animated()
     {
         using var temp = new TestImages.TempDir();
-        var path = TestImages.SaveGif(TestImages.Solid(6, 6, TestImages.Yellow), temp.Path);
-        var (doc, _) = DocumentStorage.Load(path);
-        Assert.Equal(6, doc.Width);
-        Assert.Equal(6, doc.Height);
-        Assert.Single(doc.Layers);
-        // Single-frame GIF may or may not yield a multi-frame Animation; document remains usable.
-    }
+        var stillPath = TestImages.SaveGif(TestImages.Solid(6, 6, TestImages.Yellow), temp.Path);
+        var (stillDoc, stillAnim) = DocumentStorage.Load(stillPath);
+        Assert.Equal(6, stillDoc.Width);
+        Assert.Equal(6, stillDoc.Height);
+        Assert.Single(stillDoc.Layers);
+        Assert.True(stillAnim is null || stillAnim.Count >= 1);
 
-    [Fact]
-    public void Load_AnimatedGif_Attaches_MultiFrame_Animation()
-    {
-        using var temp = new TestImages.TempDir();
-        var path = TestImages.SaveAnimatedGif(temp.Path);
-        var (doc, anim) = DocumentStorage.Load(path);
+        var animPath = TestImages.SaveAnimatedGif(temp.Path);
+        var (doc, anim) = DocumentStorage.Load(animPath);
         Assert.Equal(4, doc.Width);
         Assert.Equal(4, doc.Height);
         Assert.NotNull(anim);

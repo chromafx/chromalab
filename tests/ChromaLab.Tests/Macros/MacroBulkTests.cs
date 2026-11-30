@@ -23,17 +23,13 @@ namespace ChromaLab.Tests.Macros;
 public class MacroBulkTests
 {
     [Fact]
-    public void InputExtensions_Excludes_Ora_And_Gif()
+    public void EnumerateInputs_Skips_Ora_And_Gif()
     {
         var exts = MacroBulk.InputExtensions.ToHashSet(StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(".ora", exts);
         Assert.DoesNotContain(".gif", exts);
         Assert.Contains(".png", exts);
-    }
 
-    [Fact]
-    public void EnumerateInputs_Skips_Ora_And_Gif()
-    {
         using var temp = new TestImages.TempDir();
         TestImages.SavePng(TestImages.Solid(4, 4, TestImages.Red), temp.Path);
         TestImages.SaveGif(TestImages.Solid(4, 4, TestImages.Blue), temp.Path);
@@ -55,7 +51,15 @@ public class MacroBulkTests
     public void BuildOutputPath_Uses_Stem_Suffix_And_Extension()
     {
         var path = MacroBulk.BuildOutputPath("/out", "/in/photo.PNG", "jpg", "-macro");
-        Assert.Equal(Path.Combine("/out", "photo-macro.jpg"), path);
+        Assert.Equal(Path.GetFullPath(Path.Combine("/out", "photo-macro.jpg")), path);
+    }
+
+    [Fact]
+    public void BuildOutputPath_Rejects_Traversal_Suffix()
+    {
+        Assert.ThrowsAny<Exception>(() =>
+            MacroBulk.BuildOutputPath("/out", "/in/photo.PNG", "jpg", "../escape")
+        );
     }
 
     [Fact]
@@ -93,7 +97,8 @@ public class MacroBulkTests
         );
 
         var reports = new List<MacroBulkProgress>();
-        var progress = new Progress<MacroBulkProgress>(reports.Add);
+        // Progress<T> posts to SynchronizationContext and can drop callbacks in the test host.
+        var progress = new SyncProgress<MacroBulkProgress>(reports.Add);
 
         var (ok, failed) = await MacroBulk.ProcessAsync(
             input.Path,
@@ -120,4 +125,9 @@ public class MacroBulkTests
             Name = "invert-test",
             Steps = [new MacroStep("invert", new Dictionary<string, object?>())],
         };
+
+    private sealed class SyncProgress<T>(Action<T> action) : IProgress<T>
+    {
+        public void Report(T value) => action(value);
+    }
 }

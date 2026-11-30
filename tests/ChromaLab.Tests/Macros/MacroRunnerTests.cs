@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using ChromaFx.Core.Exceptions;
 using ChromaLab.Macros;
 using ChromaLab.Tests.Helpers;
 
@@ -22,58 +23,69 @@ namespace ChromaLab.Tests.Macros;
 public class MacroRunnerTests
 {
     [Fact]
-    public void Validate_Returns_Null_For_Known_Ids()
+    public void Validate_Known_Unknown_And_Throw()
     {
-        var macro = new MacroDefinition
-        {
-            Steps =
-            [
-                new MacroStep("invert", new Dictionary<string, object?>()),
-                new MacroStep("posterize", new Dictionary<string, object?> { ["divisions"] = 4 }),
-            ],
-        };
-        Assert.Null(MacroRunner.Validate(macro));
-    }
+        Assert.Null(
+            MacroRunner.Validate(
+                new MacroDefinition
+                {
+                    Steps =
+                    [
+                        new MacroStep("invert", new Dictionary<string, object?>()),
+                        new MacroStep("posterize", new Dictionary<string, object?> { ["divisions"] = 4 }),
+                    ],
+                }
+            )
+        );
 
-    [Fact]
-    public void Validate_Lists_Unknown_Ids()
-    {
-        var macro = new MacroDefinition
-        {
-            Steps =
-            [
-                new MacroStep("invert", new Dictionary<string, object?>()),
-                new MacroStep("not-a-filter", new Dictionary<string, object?>()),
-                new MacroStep("also-missing", new Dictionary<string, object?>()),
-            ],
-        };
-        var error = MacroRunner.Validate(macro);
+        var error = MacroRunner.Validate(
+            new MacroDefinition
+            {
+                Steps =
+                [
+                    new MacroStep("invert", new Dictionary<string, object?>()),
+                    new MacroStep("not-a-filter", new Dictionary<string, object?>()),
+                    new MacroStep("also-missing", new Dictionary<string, object?>()),
+                ],
+            }
+        );
         Assert.NotNull(error);
         Assert.Contains("not-a-filter", error);
         Assert.Contains("also-missing", error);
-    }
 
-    [Fact]
-    public void ValidateOrThrow_Throws_On_Unknown()
-    {
-        var macro = new MacroDefinition
-        {
-            Steps = [new MacroStep("nope", new Dictionary<string, object?>())],
-        };
-        Assert.Throws<InvalidOperationException>(() => MacroRunner.ValidateOrThrow(macro));
+        Assert.Throws<InvalidOperationException>(() =>
+            MacroRunner.ValidateOrThrow(
+                new MacroDefinition { Steps = [new MacroStep("nope", new Dictionary<string, object?>())] }
+            )
+        );
     }
 
     [Fact]
     public void Apply_Runs_Known_Steps_On_Image()
     {
         var image = TestImages.SolidRgb(8, 8, 200, 100, 50);
-        var before = image.PixelSpan[0];
         var macro = new MacroDefinition
         {
             Steps = [new MacroStep("invert", new Dictionary<string, object?>())],
         };
         MacroRunner.Apply(image, macro, TestContext.Current.CancellationToken);
         var after = image.PixelSpan[0];
-        Assert.NotEqual(before.Red, after.Red);
+        Assert.Equal(55, after.Red);
+        Assert.Equal(155, after.Green);
+        Assert.Equal(205, after.Blue);
+    }
+
+    [Fact]
+    public void Apply_Rejects_Scale_Past_Bulk_Pixel_Budget()
+    {
+        // 1024² → scale4x → 4096² = 16.7M pixels (> Bulk MaxPixels 16M).
+        var image = TestImages.SolidRgb(1024, 1024, 10, 20, 30);
+        var macro = new MacroDefinition
+        {
+            Steps = [new MacroStep("scale4x", new Dictionary<string, object?>())],
+        };
+        Assert.Throws<ImageException>(() =>
+            MacroRunner.Apply(image, macro, TestContext.Current.CancellationToken)
+        );
     }
 }

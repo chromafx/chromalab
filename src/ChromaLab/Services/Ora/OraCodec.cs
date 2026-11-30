@@ -16,6 +16,7 @@
 
 using System.Globalization;
 using System.IO.Compression;
+using System.Xml;
 using System.Xml.Linq;
 using ChromaFx.Core;
 using ChromaFx.IO;
@@ -45,16 +46,33 @@ public static class OraCodec
         return Read(stream);
     }
 
-    public static LayerDocument Read(Stream stream)
+    public static LayerDocument Read(Stream stream) => Read(stream, OraLimits.SafeDefault);
+
+    internal static LayerDocument Read(Stream stream, OraLimits limits)
     {
+        ArgumentNullException.ThrowIfNull(limits);
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+        if (zip.Entries.Count > limits.MaxZipEntries)
+            throw new InvalidDataException(
+                $"ORA has too many zip entries ({zip.Entries.Count} > {limits.MaxZipEntries})."
+            );
+
+        long totalUncompressed = 0;
+        foreach (var entry in zip.Entries)
+        {
+            if (entry.Length < 0 || entry.Length > limits.MaxEntryUncompressedBytes)
+                throw new InvalidDataException(
+                    $"ORA entry '{entry.FullName}' is too large ({entry.Length} bytes)."
+                );
+            totalUncompressed += entry.Length;
+            if (totalUncompressed > limits.MaxTotalUncompressedBytes)
+                throw new InvalidDataException("ORA archive uncompressed size exceeds the limit.");
+        }
 
         var mime = zip.GetEntry("mimetype");
         if (mime is not null)
         {
-            using var ms = mime.Open();
-            using var reader = new StreamReader(ms);
-            var text = reader.ReadToEnd().Trim();
+            var text = ReadEntryText(mime, maxBytes: 256).Trim();
             if (!string.Equals(text, MimeType, StringComparison.Ordinal))
                 throw new InvalidDataException($"Unexpected ORA mimetype: '{text}'.");
         }
@@ -64,8 +82,20 @@ public static class OraCodec
             ?? throw new InvalidDataException("ORA archive is missing stack.xml.");
 
         XDocument xml;
-        using (var stackStream = stackEntry.Open())
-            xml = XDocument.Load(stackStream);
+        using (var stackStream = OpenBounded(stackEntry, limits.MaxStackXmlBytes))
+        using (
+            var reader = XmlReader.Create(
+                stackStream,
+                new XmlReaderSettings
+                {
+                    DtdProcessing = DtdProcessing.Prohibit,
+                    XmlResolver = null,
+                    MaxCharactersInDocument = limits.MaxStackXmlBytes,
+                    MaxCharactersFromEntities = 0,
+                }
+            )
+        )
+            xml = XDocument.Load(reader);
 
         var imageEl =
             xml.Root
@@ -77,7 +107,17 @@ public static class OraCodec
 
         var width = ReadRequiredPositiveInt(imageEl, "w");
         var height = ReadRequiredPositiveInt(imageEl, "h");
+        if (width > limits.MaxCanvasWidth || height > limits.MaxCanvasHeight)
+            throw new InvalidDataException(
+                $"ORA canvas {width}×{height} exceeds {limits.MaxCanvasWidth}×{limits.MaxCanvasHeight}."
+            );
+        if ((long)width * height > limits.MaxCanvasPixels)
+            throw new InvalidDataException(
+                $"ORA canvas {width}×{height} exceeds MaxCanvasPixels {limits.MaxCanvasPixels}."
+            );
+
         var doc = new LayerDocument(width, height);
+        var layerLimits = limits.ToLayerDecodeLimits();
 
         var rootStack =
             imageEl.Elements().FirstOrDefault(e => e.Name.LocalName == "stack")
@@ -85,7 +125,9 @@ public static class OraCodec
 
         // OpenRaster: first child = uppermost. Collect top→bottom then reverse to bottom→top.
         var flat = new List<RasterLayer>();
-        CollectLayers(zip, rootStack, flat);
+        var decodedBySrc = new Dictionary<string, Image>(StringComparer.Ordinal);
+        long totalLayerPixels = 0;
+        CollectLayers(zip, rootStack, flat, decodedBySrc, ref totalLayerPixels, limits, layerLimits, depth: 0);
         flat.Reverse();
         foreach (var layer in flat)
             doc.AddLayerInternal(layer);
@@ -96,11 +138,8 @@ public static class OraCodec
             var merged = zip.GetEntry("mergedimage.png");
             if (merged is null)
                 throw new InvalidDataException("ORA has no layers and no mergedimage.png.");
-            using var mergedStream = merged.Open();
-            using var ms = new MemoryStream();
-            mergedStream.CopyTo(ms);
-            ms.Position = 0;
-            var image = Image.Load(ms);
+            using var ms = OpenBounded(merged, limits.MaxEntryUncompressedBytes);
+            var image = Image.Load(ms, layerLimits);
             return LayerDocument.FromImage(image, "Merged");
         }
 
@@ -112,8 +151,27 @@ public static class OraCodec
     public static void Write(string path, LayerDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        using var stream = File.Create(path);
-        Write(stream, document);
+        var tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var stream = File.Create(tempPath))
+                Write(stream, document);
+            File.Move(tempPath, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                try
+                {
+                    File.Delete(tempPath);
+                }
+                catch
+                {
+                    // Best-effort cleanup.
+                }
+            }
+        }
     }
 
     public static void Write(Stream stream, LayerDocument document)
@@ -174,45 +232,146 @@ public static class OraCodec
             merged.Save(mergedStream, Png);
     }
 
-    private static void CollectLayers(ZipArchive zip, XElement stack, List<RasterLayer> into)
+    private static void CollectLayers(
+        ZipArchive zip,
+        XElement stack,
+        List<RasterLayer> into,
+        Dictionary<string, Image> decodedBySrc,
+        ref long totalLayerPixels,
+        OraLimits limits,
+        DecodeLimits layerLimits,
+        int depth
+    )
     {
+        if (depth > limits.MaxStackDepth)
+            throw new InvalidDataException(
+                $"ORA stack nesting exceeds MaxStackDepth {limits.MaxStackDepth}."
+            );
+
         // First element = uppermost; walk in document order.
         foreach (var child in stack.Elements())
         {
             var local = child.Name.LocalName;
             if (local.Equals("stack", StringComparison.OrdinalIgnoreCase))
             {
-                CollectLayers(zip, child, into);
+                CollectLayers(
+                    zip,
+                    child,
+                    into,
+                    decodedBySrc,
+                    ref totalLayerPixels,
+                    limits,
+                    layerLimits,
+                    depth + 1
+                );
                 continue;
             }
 
             if (!local.Equals("layer", StringComparison.OrdinalIgnoreCase))
                 continue; // skip text / filter proposals
 
+            if (into.Count >= limits.MaxLayers)
+                throw new InvalidDataException(
+                    $"ORA layer count exceeds MaxLayers {limits.MaxLayers}."
+                );
+
             var src =
                 (string?)child.Attribute("src")
                 ?? throw new InvalidDataException("ORA layer is missing src.");
-            var entry =
-                zip.GetEntry(src)
-                ?? throw new InvalidDataException($"ORA layer data missing: {src}");
+            Image pixels;
+            if (decodedBySrc.TryGetValue(src, out var cached))
+            {
+                pixels = cached.Clone();
+            }
+            else
+            {
+                var entry =
+                    zip.GetEntry(src)
+                    ?? throw new InvalidDataException($"ORA layer data missing: {src}");
+                using var ms = OpenBounded(entry, limits.MaxEntryUncompressedBytes);
+                pixels = Image.Load(ms, layerLimits);
+                decodedBySrc[src] = pixels;
+            }
 
-            using var entryStream = entry.Open();
-            using var ms = new MemoryStream();
-            entryStream.CopyTo(ms);
-            ms.Position = 0;
-            var pixels = Image.Load(ms);
+            // Count every layer instance (including shared-src clones) against the budget.
+            totalLayerPixels += (long)pixels.Width * pixels.Height;
+            if (totalLayerPixels > limits.MaxTotalLayerPixels)
+                throw new InvalidDataException(
+                    $"ORA total layer pixels exceeds MaxTotalLayerPixels {limits.MaxTotalLayerPixels}."
+                );
 
-            var name = (string?)child.Attribute("name") ?? Path.GetFileNameWithoutExtension(src);
+            var rawName =
+                (string?)child.Attribute("name") ?? Path.GetFileNameWithoutExtension(src);
+            var name = SanitizeLayerName(rawName);
             var layer = new RasterLayer(name, pixels)
             {
-                X = ReadInt(child, "x", 0),
-                Y = ReadInt(child, "y", 0),
+                X = Math.Clamp(ReadInt(child, "x", 0), -limits.MaxOffset, limits.MaxOffset),
+                Y = Math.Clamp(ReadInt(child, "y", 0), -limits.MaxOffset, limits.MaxOffset),
                 Opacity = ReadFloat(child, "opacity", 1f),
                 Visible = ReadVisibility(child),
                 BlendMode = FromCompositeOp((string?)child.Attribute("composite-op")),
             };
             into.Add(layer);
         }
+    }
+
+    private static MemoryStream OpenBounded(ZipArchiveEntry entry, long maxBytes)
+    {
+        if (entry.Length > maxBytes)
+            throw new InvalidDataException(
+                $"ORA entry '{entry.FullName}' is too large ({entry.Length} bytes)."
+            );
+
+        using var entryStream = entry.Open();
+        var ms = new MemoryStream();
+        var rented = System.Buffers.ArrayPool<byte>.Shared.Rent(81920);
+        try
+        {
+            long total = 0;
+            while (true)
+            {
+                var read = entryStream.Read(rented, 0, rented.Length);
+                if (read == 0)
+                    break;
+                total += read;
+                if (total > maxBytes)
+                    throw new InvalidDataException(
+                        $"ORA entry '{entry.FullName}' exceeded the uncompressed size limit."
+                    );
+                ms.Write(rented, 0, read);
+            }
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(rented);
+        }
+
+        ms.Position = 0;
+        return ms;
+    }
+
+    private static string ReadEntryText(ZipArchiveEntry entry, int maxBytes)
+    {
+        using var ms = OpenBounded(entry, maxBytes);
+        using var reader = new StreamReader(ms);
+        return reader.ReadToEnd();
+    }
+
+    private static string SanitizeLayerName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "Layer";
+        Span<char> buffer = stackalloc char[Math.Min(name.Length, 256)];
+        var n = 0;
+        foreach (var ch in name)
+        {
+            if (n >= buffer.Length)
+                break;
+            if (char.IsControl(ch))
+                continue;
+            buffer[n++] = ch;
+        }
+        return n == 0 ? "Layer" : new string(buffer[..n]);
     }
 
     private static int ReadRequiredPositiveInt(XElement el, string name)
@@ -246,14 +405,16 @@ public static class OraCodec
         var attr = el.Attribute(name);
         if (attr is null)
             return fallback;
-        return float.TryParse(
-            attr.Value,
-            NumberStyles.Float,
-            CultureInfo.InvariantCulture,
-            out var v
+        if (
+            !float.TryParse(
+                attr.Value,
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out var v
+            ) || !float.IsFinite(v)
         )
-            ? Math.Clamp(v, 0f, 1f)
-            : fallback;
+            return fallback;
+        return Math.Clamp(v, 0f, 1f);
     }
 
     private static bool ReadVisibility(XElement el)

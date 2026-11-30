@@ -17,6 +17,7 @@
 using ChromaFx.Core;
 using ChromaFx.Processing;
 using ChromaLab.Filters;
+using ChromaLab.Services;
 
 namespace ChromaLab.Macros;
 
@@ -39,8 +40,11 @@ public static class MacroRunner
             var entry =
                 FilterCatalog.All.FirstOrDefault(e => e.Id == step.Id)
                 ?? throw new InvalidOperationException($"Unknown filter id '{step.Id}'.");
+            EnsureStepFits(image, entry.Id, step.Params);
             var values = FilterValues.FromDictionary(entry.Params, step.Params);
             image.Mutate(ctx => entry.Apply(ctx, values));
+            // Bound compound resize/pixel-art growth across steps.
+            LabDecodeLimits.Bulk.EnsureDimensions(image.Width, image.Height, "Macro");
         }
     }
 
@@ -73,5 +77,57 @@ public static class MacroRunner
         var error = Validate(macro);
         if (error is not null)
             throw new InvalidOperationException(error);
+    }
+
+    private static void EnsureStepFits(
+        Image image,
+        string filterId,
+        IReadOnlyDictionary<string, object?>? parms
+    )
+    {
+        long scale = filterId switch
+        {
+            "scale2x" or "hq2x" or "eagle" or "scale2xsai" => 2,
+            "scale3x" or "hq3x" => 3,
+            "scale4x" or "hq4x" => 4,
+            "resize" => EstimateResizeScale(parms),
+            _ => 1,
+        };
+        if (scale <= 1)
+            return;
+
+        long w;
+        long h;
+        try
+        {
+            w = checked(image.Width * scale);
+            h = checked(image.Height * scale);
+        }
+        catch (OverflowException ex)
+        {
+            throw new InvalidOperationException("Macro step would exceed image size limits.", ex);
+        }
+
+        if (w > int.MaxValue || h > int.MaxValue)
+            throw new InvalidOperationException("Macro step would exceed image size limits.");
+
+        LabDecodeLimits.Bulk.EnsureDimensions((int)w, (int)h, "Macro");
+    }
+
+    private static long EstimateResizeScale(IReadOnlyDictionary<string, object?>? parms)
+    {
+        if (parms is null || !parms.TryGetValue("scale", out var boxed) || boxed is null)
+            return 1;
+        try
+        {
+            var s = Convert.ToSingle(boxed, System.Globalization.CultureInfo.InvariantCulture);
+            if (!float.IsFinite(s) || s <= 1f)
+                return 1;
+            return (long)Math.Ceiling(Math.Clamp(s, 1f, 4f));
+        }
+        catch
+        {
+            return 1;
+        }
     }
 }

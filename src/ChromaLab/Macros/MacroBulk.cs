@@ -31,6 +31,8 @@ public sealed record MacroBulkProgress(int Done, int Total, string CurrentFile, 
 /// </summary>
 public static class MacroBulk
 {
+    public const int MaxFilesPerRun = 50_000;
+
     private static readonly HashSet<string> ExcludedExtensions =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -49,11 +51,46 @@ public static class MacroBulk
         if (!Directory.Exists(inputFolder))
             return [];
 
-        return Directory
-            .EnumerateFiles(inputFolder)
-            .Where(path => InputExtensions.Contains(Path.GetExtension(path)))
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var files = new List<string>();
+        foreach (
+            var path in Directory
+                .EnumerateFiles(inputFolder)
+                .Where(path => InputExtensions.Contains(Path.GetExtension(path)))
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+        )
+        {
+            if (files.Count >= MaxFilesPerRun)
+                throw new InvalidOperationException(
+                    $"Bulk input exceeds MaxFilesPerRun ({MaxFilesPerRun})."
+                );
+            try
+            {
+                var attrs = File.GetAttributes(path);
+                if ((attrs & FileAttributes.ReparsePoint) != 0)
+                    continue;
+            }
+            catch
+            {
+                continue;
+            }
+            files.Add(path);
+        }
+        return files;
+    }
+
+    public static string SanitizeSuffix(string? suffix)
+    {
+        if (string.IsNullOrWhiteSpace(suffix))
+            return "-macro";
+        var cleaned = suffix.Trim();
+        if (
+            cleaned.Contains("..", StringComparison.Ordinal)
+            || cleaned.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || cleaned.Contains(Path.DirectorySeparatorChar)
+            || cleaned.Contains(Path.AltDirectorySeparatorChar)
+        )
+            throw new ArgumentException("Bulk suffix must be a simple file-name fragment.", nameof(suffix));
+        return cleaned;
     }
 
     public static string BuildOutputPath(
@@ -63,9 +100,23 @@ public static class MacroBulk
         string suffix = "-macro"
     )
     {
+        suffix = SanitizeSuffix(suffix);
         var stem = Path.GetFileNameWithoutExtension(inputPath);
         var ext = extension.StartsWith('.') ? extension : "." + extension;
-        return Path.Combine(outputFolder, stem + suffix + ext);
+        var combined = Path.Combine(outputFolder, stem + suffix + ext);
+        var fullOutput = Path.GetFullPath(combined);
+        var fullFolder = Path.GetFullPath(outputFolder)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (
+            !fullOutput.StartsWith(
+                fullFolder + Path.DirectorySeparatorChar,
+                OperatingSystem.IsWindows()
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal
+            )
+        )
+            throw new InvalidOperationException("Bulk output path escaped the output folder.");
+        return fullOutput;
     }
 
     /// <summary>
@@ -101,7 +152,7 @@ public static class MacroBulk
                         () =>
                         {
                             cancellationToken.ThrowIfCancellationRequested();
-                            var image = Image.Load(path);
+                            var image = Image.Load(path, LabDecodeLimits.Bulk);
                             MacroRunner.Apply(image, macro, cancellationToken);
                             var outPath = BuildOutputPath(
                                 outputFolder,
@@ -109,6 +160,19 @@ public static class MacroBulk
                                 outputExtension,
                                 suffix
                             );
+                            var fullInput = Path.GetFullPath(path);
+                            if (
+                                string.Equals(
+                                    fullInput,
+                                    outPath,
+                                    OperatingSystem.IsWindows()
+                                        ? StringComparison.OrdinalIgnoreCase
+                                        : StringComparison.Ordinal
+                                )
+                            )
+                                throw new InvalidOperationException(
+                                    "Bulk refused to overwrite the input file."
+                                );
                             image.Save(outPath, encoder);
                         },
                         cancellationToken

@@ -26,12 +26,18 @@ public static class MacroJson
 {
     public const string Extension = ".chromafx-macro.json";
 
+    public const long MaxFileBytes = 1L * 1024 * 1024;
+    public const int MaxSteps = 1_000;
+    public const int MaxParamsPerStep = 64;
+    public const int MaxNameLength = 128;
+
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         PropertyNameCaseInsensitive = true,
+        MaxDepth = 16,
         Converters = { new JsonElementToObjectConverter() },
     };
 
@@ -55,11 +61,36 @@ public static class MacroJson
                 .ToList(),
         };
         var json = JsonSerializer.Serialize(dto, Options);
-        File.WriteAllText(path, json);
+        var tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(tempPath, json);
+            File.Move(tempPath, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                try
+                {
+                    File.Delete(tempPath);
+                }
+                catch
+                {
+                    // Best-effort cleanup.
+                }
+            }
+        }
     }
 
     public static MacroDefinition Read(string path)
     {
+        var info = new FileInfo(path);
+        if (info.Exists && info.Length > MaxFileBytes)
+            throw new InvalidDataException(
+                $"Macro file exceeds MaxFileBytes ({MaxFileBytes})."
+            );
+
         var json = File.ReadAllText(path);
         var dto =
             JsonSerializer.Deserialize<MacroFileDto>(json, Options)
@@ -69,21 +100,34 @@ public static class MacroJson
                 $"Unsupported macro version {dto.Version} (expected {MacroDefinition.CurrentVersion})."
             );
 
-        var steps = (dto.Steps ?? [])
+        var rawSteps = dto.Steps ?? [];
+        if (rawSteps.Count > MaxSteps)
+            throw new InvalidDataException($"Macro has too many steps ({rawSteps.Count} > {MaxSteps}).");
+
+        var steps = rawSteps
             .Select(s =>
             {
                 if (string.IsNullOrWhiteSpace(s.Id))
                     throw new InvalidDataException("Macro step is missing id.");
-                IReadOnlyDictionary<string, object?> parms =
-                    s.Params ?? new Dictionary<string, object?>(StringComparer.Ordinal);
+                if (s.Id.Length > 256)
+                    throw new InvalidDataException("Macro step id is too long.");
+                var parms = s.Params ?? new Dictionary<string, object?>(StringComparer.Ordinal);
+                if (parms.Count > MaxParamsPerStep)
+                    throw new InvalidDataException(
+                        $"Macro step '{s.Id}' has too many params ({parms.Count} > {MaxParamsPerStep})."
+                    );
                 return new MacroStep(s.Id, parms);
             })
             .ToList();
 
+        var name = string.IsNullOrWhiteSpace(dto.Name) ? "Untitled" : dto.Name.Trim();
+        if (name.Length > MaxNameLength)
+            name = name[..MaxNameLength];
+
         return new MacroDefinition
         {
             Version = dto.Version,
-            Name = string.IsNullOrWhiteSpace(dto.Name) ? "Untitled" : dto.Name.Trim(),
+            Name = name,
             Steps = steps,
         };
     }

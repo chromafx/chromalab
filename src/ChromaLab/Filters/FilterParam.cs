@@ -169,31 +169,39 @@ public sealed class FilterValues
             if (!raw.TryGetValue(param.Id, out var boxed) || boxed is null)
                 continue;
 
-            values.Set(
-                param.Id,
-                param.Kind switch
-                {
-                    FilterParamKind.Float => Convert.ToSingle(
-                        boxed,
-                        System.Globalization.CultureInfo.InvariantCulture
-                    ),
-                    FilterParamKind.Int => Convert.ToInt32(
-                        boxed,
-                        System.Globalization.CultureInfo.InvariantCulture
-                    ),
-                    FilterParamKind.Bool => Convert.ToBoolean(
-                        boxed,
-                        System.Globalization.CultureInfo.InvariantCulture
-                    ),
-                    FilterParamKind.Choice => Convert.ToString(
-                        boxed,
-                        System.Globalization.CultureInfo.InvariantCulture
-                    ) ?? "",
-                    _ => boxed,
-                }
-            );
+            values.Set(param.Id, CoerceParam(param, boxed));
         }
 
         return values;
+    }
+
+    private static object CoerceParam(FilterParam param, object boxed)
+    {
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        switch (param.Kind)
+        {
+            case FilterParamKind.Float:
+            {
+                var f = Convert.ToSingle(boxed, culture);
+                if (!float.IsFinite(f))
+                    throw new InvalidDataException(
+                        $"Filter param '{param.Id}' must be a finite float."
+                    );
+                return Math.Clamp(f, (float)param.Min, (float)param.Max);
+            }
+            case FilterParamKind.Int:
+            {
+                var n = Convert.ToInt32(boxed, culture);
+                var min = (int)Math.Round(param.Min);
+                var max = (int)Math.Round(param.Max);
+                return Math.Clamp(n, min, max);
+            }
+            case FilterParamKind.Bool:
+                return Convert.ToBoolean(boxed, culture);
+            case FilterParamKind.Choice:
+                return Convert.ToString(boxed, culture) ?? "";
+            default:
+                return boxed;
+        }
     }
 }
