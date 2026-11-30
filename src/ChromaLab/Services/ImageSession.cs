@@ -46,6 +46,7 @@ public sealed class ImageSession : IDisposable
     private Image? _originalComposite;
     private LayerDocument? _document;
     private Image? _composite;
+    private Image? _previewScratch;
     private WriteableBitmap? _preview;
     private int _previewGeneration;
     private int _previewInFlight;
@@ -277,6 +278,43 @@ public sealed class ImageSession : IDisposable
     }
 
     /// <summary>
+    /// Throws when applying <paramref name="filterId"/> would exceed interactive size limits.
+    /// Skip when a region is set (growth filters ignore partial regions or stay same-size).
+    /// </summary>
+    public void EnsureFilterGrowthFits(
+        string filterId,
+        FilterValues values,
+        Rectangle? targetLocation = null
+    )
+    {
+        if (_document is null)
+            throw new InvalidOperationException("No image loaded.");
+        if (targetLocation is not null)
+            return;
+
+        var parms = values
+            .ToDictionary()
+            .ToDictionary(kv => kv.Key, kv => (object?)kv.Value, StringComparer.Ordinal);
+        var layer = _document.ActiveLayer.Pixels;
+        if (
+            !FilterGrowth.TryEstimateOutputSize(
+                filterId,
+                parms,
+                layer.Width,
+                layer.Height,
+                out var w,
+                out var h
+            )
+        )
+            throw new InvalidOperationException("Filter would exceed image size limits.");
+
+        if (w == layer.Width && h == layer.Height)
+            return;
+
+        LabDecodeLimits.Interactive.EnsureDimensions(w, h, "Filter");
+    }
+
+    /// <summary>
     /// Runs <paramref name="action"/> on a clone of the active layer and updates only the
     /// display bitmap (full composite with that preview layer). Does not touch undo/redo or dirty.
     /// </summary>
@@ -315,7 +353,8 @@ public sealed class ImageSession : IDisposable
 
             var work = _document.CloneForActivePreview();
             var region = targetLocation ?? default;
-            var composite = await Task.Run(
+            var scratch = EnsurePreviewScratch(work.Width, work.Height);
+            await Task.Run(
                     () =>
                     {
                         cancellationToken.ThrowIfCancellationRequested();
@@ -326,7 +365,15 @@ public sealed class ImageSession : IDisposable
                             "Filter"
                         );
                         cancellationToken.ThrowIfCancellationRequested();
-                        return work.Composite();
+                        // Growth filters may change canvas size; fall back to a fresh composite.
+                        if (
+                            work.Width != scratch.Width
+                            || work.Height != scratch.Height
+                            || !LayerCompositor.CompositeInto(work, scratch)
+                        )
+                        {
+                            scratch = work.Composite();
+                        }
                     },
                     cancellationToken
                 )
@@ -336,7 +383,16 @@ public sealed class ImageSession : IDisposable
             if (generation != _previewGeneration)
                 return;
 
-            _preview = AvaloniaImageBridge.UpdateOrCreate(_preview, composite);
+            if (
+                scratch.Width != work.Width
+                || scratch.Height != work.Height
+            )
+            {
+                // Mutate grew the document; keep scratch for next same-size preview only.
+                _previewScratch = null;
+            }
+
+            _preview = AvaloniaImageBridge.UpdateOrCreate(_preview, scratch);
             IsPreviewing = true;
             RaiseChanged(SessionChangeKind.PreviewOnly);
         }
@@ -895,6 +951,7 @@ public sealed class ImageSession : IDisposable
         ClearPaintDirty();
         _preview?.Dispose();
         _preview = null;
+        _previewScratch = null;
         _history.Clear();
         _composite = null;
         _originalComposite = null;
@@ -920,6 +977,7 @@ public sealed class ImageSession : IDisposable
         ClearPaintDirty();
         _preview?.Dispose();
         _preview = null;
+        _previewScratch = null;
         if (clearHistory)
             _history.Clear();
 
@@ -941,6 +999,17 @@ public sealed class ImageSession : IDisposable
     }
 
     private void RebuildComposite() => _composite = _document?.Composite();
+
+    private Image EnsurePreviewScratch(int width, int height)
+    {
+        if (
+            _previewScratch is null
+            || _previewScratch.Width != width
+            || _previewScratch.Height != height
+        )
+            _previewScratch = new Image(width, height);
+        return _previewScratch;
+    }
 
     /// <summary>
     /// Caps paint/move preview rebuilds to ~60 Hz; call <see cref="FlushPreviewRefresh"/> on end.

@@ -85,49 +85,21 @@ public static class MacroRunner
         IReadOnlyDictionary<string, object?>? parms
     )
     {
-        long scale = filterId switch
-        {
-            "scale2x" or "hq2x" or "eagle" or "scale2xsai" => 2,
-            "scale3x" or "hq3x" => 3,
-            "scale4x" or "hq4x" => 4,
-            "resize" => EstimateResizeScale(parms),
-            _ => 1,
-        };
-        if (scale <= 1)
-            return;
-
-        long w;
-        long h;
-        try
-        {
-            w = checked(image.Width * scale);
-            h = checked(image.Height * scale);
-        }
-        catch (OverflowException ex)
-        {
-            throw new InvalidOperationException("Macro step would exceed image size limits.", ex);
-        }
-
-        if (w > int.MaxValue || h > int.MaxValue)
+        if (
+            !FilterGrowth.TryEstimateOutputSize(
+                filterId,
+                parms,
+                image.Width,
+                image.Height,
+                out var w,
+                out var h
+            )
+        )
             throw new InvalidOperationException("Macro step would exceed image size limits.");
 
-        LabDecodeLimits.Bulk.EnsureDimensions((int)w, (int)h, "Macro");
-    }
+        if (w == image.Width && h == image.Height)
+            return;
 
-    private static long EstimateResizeScale(IReadOnlyDictionary<string, object?>? parms)
-    {
-        if (parms is null || !parms.TryGetValue("scale", out var boxed) || boxed is null)
-            return 1;
-        try
-        {
-            var s = Convert.ToSingle(boxed, System.Globalization.CultureInfo.InvariantCulture);
-            if (!float.IsFinite(s) || s <= 1f)
-                return 1;
-            return (long)Math.Ceiling(Math.Clamp(s, 1f, 4f));
-        }
-        catch
-        {
-            return 1;
-        }
+        LabDecodeLimits.Bulk.EnsureDimensions(w, h, "Macro");
     }
 }

@@ -66,6 +66,35 @@ public static class LayerCompositor
     }
 
     /// <summary>
+    /// Composites into an existing buffer of matching document size. Clears
+    /// <paramref name="target"/> first. Returns false when sizes differ.
+    /// </summary>
+    public static bool CompositeInto(LayerDocument document, Image target)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Width != document.Width || target.Height != document.Height)
+            return false;
+
+        if (TryGetOpaqueFullCanvasLayer(document, out var only))
+        {
+            for (var y = 0; y < document.Height; y++)
+                only.Pixels.GetRowSpan(y).CopyTo(target.GetRowSpan(y));
+            return true;
+        }
+
+        target.PixelSpan.Clear();
+        foreach (var layer in document.Layers)
+        {
+            if (!layer.Visible || layer.Opacity <= 0f)
+                continue;
+            BlendLayer(target, layer);
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// When the document is a single opaque Normal full-canvas layer matching
     /// <paramref name="composite"/> size, copies rows
     /// [<paramref name="y0"/>, <paramref name="y1Exclusive"/>) from that layer into

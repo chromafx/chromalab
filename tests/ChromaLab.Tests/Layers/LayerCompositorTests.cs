@@ -91,4 +91,18 @@ public class LayerCompositorTests
         Assert.Equal(TestImages.Cyan, composite[4, 3]);
         Assert.Equal(TestImages.Black, composite[2, 4]);
     }
+
+    [Fact]
+    public void CompositeInto_Matches_Composite()
+    {
+        var doc = new LayerDocument(8, 8);
+        doc.AddLayer(new RasterLayer("bg", TestImages.Solid(8, 8, TestImages.Black)));
+        doc.AddLayer(
+            new RasterLayer("badge", TestImages.Solid(2, 2, TestImages.White)) { X = 3, Y = 3 }
+        );
+        var expected = LayerCompositor.Composite(doc);
+        var target = TestImages.Solid(8, 8, TestImages.Cyan);
+        Assert.True(LayerCompositor.CompositeInto(doc, target));
+        Assert.Equal(expected.PixelSpan.ToArray(), target.PixelSpan.ToArray());
+    }
 }

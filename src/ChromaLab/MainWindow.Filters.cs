@@ -167,6 +167,7 @@ public partial class MainWindow
         {
             await Task.Delay(PreviewDebounceMs, cancellationToken).ConfigureAwait(true);
             var region = CurrentFilterRegion();
+            _session.EnsureFilterGrowthFits(entry.Id, values, region);
             await _session
                 .PreviewAsync(ctx => entry.Apply(ctx, values), region, cancellationToken)
                 .ConfigureAwait(true);
@@ -217,6 +218,7 @@ public partial class MainWindow
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var region = CurrentFilterRegion();
+            _session.EnsureFilterGrowthFits(entry.Id, values, region);
             await _session.MutateAsync(ctx => entry.Apply(ctx, values), region);
             sw.Stop();
             // Macros stay full-frame for v1 (region not recorded).
