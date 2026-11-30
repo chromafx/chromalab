@@ -76,4 +76,19 @@ public class LayerCompositorTests
         Assert.NotEqual(TestImages.White, pixel);
         Assert.NotEqual(TestImages.Red, pixel);
     }
+
+    [Fact]
+    public void TryCopyDirtyRows_Updates_Single_Layer_Band()
+    {
+        var doc = LayerDocument.FromImage(TestImages.Solid(6, 6, TestImages.Black));
+        var composite = LayerCompositor.Composite(doc);
+        doc.ActiveLayer.Pixels[2, 3] = TestImages.White;
+        doc.ActiveLayer.Pixels[4, 3] = TestImages.Cyan;
+
+        Assert.True(LayerCompositor.TryCopyDirtyRows(doc, composite, 3, 4));
+        Assert.Equal(TestImages.Black, composite[0, 0]);
+        Assert.Equal(TestImages.White, composite[2, 3]);
+        Assert.Equal(TestImages.Cyan, composite[4, 3]);
+        Assert.Equal(TestImages.Black, composite[2, 4]);
+    }
 }

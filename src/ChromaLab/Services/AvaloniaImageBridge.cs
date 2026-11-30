@@ -20,6 +20,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using ChromaFx.Core;
 using ChromaFx.Processing;
+using ChromaFx.Processing.Filters.Resampling;
 
 namespace ChromaLab.Services;
 
@@ -49,8 +50,15 @@ public static class AvaloniaImageBridge
 
     /// <summary>
     /// Reuses <paramref name="existing"/> when size matches; otherwise disposes it and returns a new bitmap.
+    /// When <paramref name="y0"/> / <paramref name="y1Exclusive"/> are set and the bitmap is reused,
+    /// only that row range is copied.
     /// </summary>
-    public static WriteableBitmap UpdateOrCreate(WriteableBitmap? existing, Image image)
+    public static WriteableBitmap UpdateOrCreate(
+        WriteableBitmap? existing,
+        Image image,
+        int y0 = 0,
+        int y1Exclusive = int.MaxValue
+    )
     {
         ArgumentNullException.ThrowIfNull(image);
         if (image.Width <= 0 || image.Height <= 0)
@@ -62,7 +70,7 @@ public static class AvaloniaImageBridge
             && existing.PixelSize.Height == image.Height
         )
         {
-            CopyInto(existing, image);
+            CopyInto(existing, image, y0, y1Exclusive);
             return existing;
         }
 
@@ -88,9 +96,7 @@ public static class AvaloniaImageBridge
         if (w == source.Width && h == source.Height)
             return source.Clone();
 
-        var thumb = source.Clone();
-        thumb.Mutate(c => c.Resize(w, h));
-        return thumb;
+        return new Resize(w, h, ResamplingFilter.Bilinear).CreateFrom(source);
     }
 
     /// <summary>
@@ -109,11 +115,23 @@ public static class AvaloniaImageBridge
         }
     }
 
-    private static unsafe void CopyInto(WriteableBitmap bitmap, Image image)
+    private static unsafe void CopyInto(
+        WriteableBitmap bitmap,
+        Image image,
+        int y0 = 0,
+        int y1Exclusive = int.MaxValue
+    )
     {
+        if (y0 < 0)
+            y0 = 0;
+        if (y1Exclusive > image.Height)
+            y1Exclusive = image.Height;
+        if (y0 >= y1Exclusive)
+            return;
+
         using var frame = bitmap.Lock();
         var rowBytes = image.Width * 4;
-        for (var y = 0; y < image.Height; y++)
+        for (var y = y0; y < y1Exclusive; y++)
         {
             var src = MemoryMarshal.AsBytes(image.GetRowSpan(y));
             var dest = new Span<byte>((void*)(frame.Address + y * frame.RowBytes), rowBytes);

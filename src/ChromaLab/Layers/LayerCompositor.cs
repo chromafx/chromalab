@@ -65,39 +65,96 @@ public static class LayerCompositor
         return canvas;
     }
 
+    /// <summary>
+    /// When the document is a single opaque Normal full-canvas layer matching
+    /// <paramref name="composite"/> size, copies rows
+    /// [<paramref name="y0"/>, <paramref name="y1Exclusive"/>) from that layer into
+    /// the composite. Returns false when a full recompose is required.
+    /// </summary>
+    public static bool TryCopyDirtyRows(
+        LayerDocument document,
+        Image composite,
+        int y0,
+        int y1Exclusive
+    )
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(composite);
+
+        if (
+            composite.Width != document.Width
+            || composite.Height != document.Height
+            || !TryGetOpaqueFullCanvasLayer(document, out var layer)
+        )
+            return false;
+
+        if (y0 < 0)
+            y0 = 0;
+        if (y1Exclusive > document.Height)
+            y1Exclusive = document.Height;
+        if (y0 >= y1Exclusive)
+            return true;
+
+        var src = layer.Pixels;
+        for (var y = y0; y < y1Exclusive; y++)
+            src.GetRowSpan(y).CopyTo(composite.GetRowSpan(y));
+        return true;
+    }
+
     private static bool TryFastPathSingleLayer(LayerDocument document, out Image result)
     {
         result = null!;
-        RasterLayer? only = null;
-        foreach (var layer in document.Layers)
+        if (!TryGetOpaqueFullCanvasLayer(document, out var only))
         {
-            if (!layer.Visible || layer.Opacity <= 0f)
+            // Empty stack → transparent canvas; otherwise fall through to blend path.
+            RasterLayer? any = null;
+            foreach (var layer in document.Layers)
+            {
+                if (!layer.Visible || layer.Opacity <= 0f)
+                    continue;
+                any = layer;
+                break;
+            }
+
+            if (any is null)
+            {
+                result = new Image(document.Width, document.Height);
+                return true;
+            }
+
+            return false;
+        }
+
+        result = only.Pixels.Clone();
+        return true;
+    }
+
+    private static bool TryGetOpaqueFullCanvasLayer(LayerDocument document, out RasterLayer layer)
+    {
+        layer = null!;
+        RasterLayer? only = null;
+        foreach (var candidate in document.Layers)
+        {
+            if (!candidate.Visible || candidate.Opacity <= 0f)
                 continue;
             if (only is not null)
                 return false;
-            only = layer;
-        }
-
-        if (only is null)
-        {
-            result = new Image(document.Width, document.Height);
-            return true;
+            only = candidate;
         }
 
         if (
-            only.BlendMode == BlendMode.Normal
-            && only.Opacity >= 1f
-            && only.X == 0
-            && only.Y == 0
-            && only.Pixels.Width == document.Width
-            && only.Pixels.Height == document.Height
+            only is null
+            || only.BlendMode != BlendMode.Normal
+            || only.Opacity < 1f
+            || only.X != 0
+            || only.Y != 0
+            || only.Pixels.Width != document.Width
+            || only.Pixels.Height != document.Height
         )
-        {
-            result = only.Pixels.Clone();
-            return true;
-        }
+            return false;
 
-        return false;
+        layer = only;
+        return true;
     }
 
     private static void BlendLayer(Image canvas, RasterLayer layer)
@@ -114,6 +171,8 @@ public static class LayerCompositor
 
         if (destX < 0)
         {
+            if (destX == int.MinValue)
+                return;
             srcX = -destX;
             w += destX;
             destX = 0;
@@ -121,14 +180,16 @@ public static class LayerCompositor
 
         if (destY < 0)
         {
+            if (destY == int.MinValue)
+                return;
             srcY = -destY;
             h += destY;
             destY = 0;
         }
 
-        if (destX + w > canvas.Width)
+        if ((long)destX + w > canvas.Width)
             w = canvas.Width - destX;
-        if (destY + h > canvas.Height)
+        if ((long)destY + h > canvas.Height)
             h = canvas.Height - destY;
 
         if (w <= 0 || h <= 0)
@@ -136,6 +197,8 @@ public static class LayerCompositor
 
         var sourceRect = new Rectangle(srcX, srcY, w, h);
         var targetRect = new Rectangle(destX, destY, w, h);
-        new Blend(src, opacity, layer.BlendMode, sourceRect).Apply(canvas, targetRect);
+        Blend
+            .SharingOverlay(src, opacity, layer.BlendMode, sourceRect)
+            .Apply(canvas, targetRect);
     }
 }

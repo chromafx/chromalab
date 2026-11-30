@@ -52,13 +52,16 @@ public sealed class ImageSession : IDisposable
     private bool _comparing;
     private Animation? _animation;
     private bool _showingAnimationFrame;
-    private LayerDocument? _layerMoveUndo;
+    private bool _layerMoving;
     private int _layerMoveOriginX;
     private int _layerMoveOriginY;
     private LayerDocument? _paintUndo;
     private int _paintLastX;
     private int _paintLastY;
     private bool _paintDrew;
+    private int _paintDirtyY0 = int.MaxValue;
+    private int _paintDirtyY1 = -1;
+    private long _lastDisplayTimestamp;
 
     /// <summary>
     /// Raised after the working document or preview changes.
@@ -189,7 +192,7 @@ public sealed class ImageSession : IDisposable
             return;
 
         EndPreview();
-        _history.PushUndo(_document.Clone());
+        _history.PushUndo(_document);
         _document = _original.Clone();
         IsDirty = false;
         CommitDisplay(SessionChangeKind.Full);
@@ -243,7 +246,8 @@ public sealed class ImageSession : IDisposable
             throw new InvalidOperationException("No image loaded.");
 
         EndPreview();
-        var undoSnapshot = _document.Clone();
+        // Keep current document as undo; only clone the working copy.
+        var undoSnapshot = _document;
         var work = _document.Clone();
         var region = targetLocation ?? default;
 
@@ -252,6 +256,11 @@ public sealed class ImageSession : IDisposable
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     work.ActiveLayer.Pixels.Mutate(action, region);
+                    LabDecodeLimits.Interactive.EnsureDimensions(
+                        work.ActiveLayer.Pixels.Width,
+                        work.ActiveLayer.Pixels.Height,
+                        "Filter"
+                    );
                     return work.Composite();
                 },
                 cancellationToken
@@ -304,13 +313,18 @@ public sealed class ImageSession : IDisposable
             if (generation != _previewGeneration)
                 return;
 
-            var work = _document.Clone();
+            var work = _document.CloneForActivePreview();
             var region = targetLocation ?? default;
             var composite = await Task.Run(
                     () =>
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         work.ActiveLayer.Pixels.Mutate(action, region);
+                        LabDecodeLimits.Interactive.EnsureDimensions(
+                            work.ActiveLayer.Pixels.Width,
+                            work.ActiveLayer.Pixels.Height,
+                            "Filter"
+                        );
                         cancellationToken.ThrowIfCancellationRequested();
                         return work.Composite();
                     },
@@ -397,7 +411,7 @@ public sealed class ImageSession : IDisposable
     }
 
     /// <summary>True while a Move-tool drag is in progress.</summary>
-    public bool IsMovingActiveLayer => _layerMoveUndo is not null;
+    public bool IsMovingActiveLayer => _layerMoving;
 
     /// <summary>
     /// Starts dragging the active layer offset. Undo is recorded on
@@ -407,11 +421,11 @@ public sealed class ImageSession : IDisposable
     {
         if (_document is null)
             throw new InvalidOperationException("No image loaded.");
-        if (_layerMoveUndo is not null)
+        if (_layerMoving)
             return;
 
         EndPreview();
-        _layerMoveUndo = _document.Clone();
+        _layerMoving = true;
         _layerMoveOriginX = _document.ActiveLayer.X;
         _layerMoveOriginY = _document.ActiveLayer.Y;
     }
@@ -421,14 +435,12 @@ public sealed class ImageSession : IDisposable
     /// </summary>
     public void UpdateActiveLayerMove(int deltaX, int deltaY)
     {
-        if (_document is null || _layerMoveUndo is null)
+        if (_document is null || !_layerMoving)
             return;
 
         _document.ActiveLayer.X = _layerMoveOriginX + deltaX;
         _document.ActiveLayer.Y = _layerMoveOriginY + deltaY;
-        RebuildComposite();
-        RefreshPreview();
-        RaiseChanged(SessionChangeKind.PreviewOnly);
+        RequestPreviewRefresh();
     }
 
     /// <summary>
@@ -436,7 +448,7 @@ public sealed class ImageSession : IDisposable
     /// </summary>
     public bool EndActiveLayerMove()
     {
-        if (_document is null || _layerMoveUndo is null)
+        if (_document is null || !_layerMoving)
             return false;
 
         var changed =
@@ -444,12 +456,17 @@ public sealed class ImageSession : IDisposable
             || _document.ActiveLayer.Y != _layerMoveOriginY;
         if (changed)
         {
-            _history.PushUndo(_layerMoveUndo);
+            // Snapshot previous offsets without cloning at begin (cheap cancelled moves).
+            var snap = _document.Clone();
+            snap.ActiveLayer.X = _layerMoveOriginX;
+            snap.ActiveLayer.Y = _layerMoveOriginY;
+            _history.PushUndo(snap);
             IsDirty = true;
         }
 
-        _layerMoveUndo = null;
-        CommitDisplay(SessionChangeKind.Full);
+        _layerMoving = false;
+        FlushPreviewRefresh();
+        RaiseChanged(SessionChangeKind.Full);
         return changed;
     }
 
@@ -458,7 +475,7 @@ public sealed class ImageSession : IDisposable
     /// </summary>
     public void CancelActiveLayerMove(bool commit = false)
     {
-        if (_layerMoveUndo is null || _document is null)
+        if (!_layerMoving || _document is null)
             return;
 
         if (commit)
@@ -469,7 +486,7 @@ public sealed class ImageSession : IDisposable
 
         _document.ActiveLayer.X = _layerMoveOriginX;
         _document.ActiveLayer.Y = _layerMoveOriginY;
-        _layerMoveUndo = null;
+        _layerMoving = false;
         CommitDisplay(SessionChangeKind.Full);
     }
 
@@ -557,17 +574,19 @@ public sealed class ImageSession : IDisposable
 
         CancelActiveLayerMove(commit: false);
         EndPreview();
-        _paintUndo = _document.Clone();
+        // Keep current document as undo; paint on a working clone.
+        _paintUndo = _document;
+        _document = _document.Clone();
         _paintLastX = lx;
         _paintLastY = ly;
+        ClearPaintDirty();
         var width = Math.Max(1, strokeWidth);
         _document.ActiveLayer.Pixels.Mutate(ctx =>
             ctx.DrawRectangle(color, filled: true, new Rectangle(lx, ly, width, width))
         );
         _paintDrew = true;
-        RebuildComposite();
-        RefreshPreview();
-        RaiseChanged(SessionChangeKind.PreviewOnly);
+        ExpandPaintDirty(ly, ly + width);
+        RequestPreviewRefresh();
         return true;
     }
 
@@ -591,12 +610,15 @@ public sealed class ImageSession : IDisposable
                 }
             )
         );
+        var pad = width;
+        ExpandPaintDirty(
+            Math.Min(_paintLastY, ly) - pad,
+            Math.Max(_paintLastY, ly) + pad + 1
+        );
         _paintLastX = lx;
         _paintLastY = ly;
         _paintDrew = true;
-        RebuildComposite();
-        RefreshPreview();
-        RaiseChanged(SessionChangeKind.PreviewOnly);
+        RequestPreviewRefresh();
     }
 
     /// <summary>Commits the pencil stroke (one undo) if any paint was applied.</summary>
@@ -610,11 +632,20 @@ public sealed class ImageSession : IDisposable
         {
             _history.PushUndo(_paintUndo);
             IsDirty = true;
+            FlushPreviewRefresh();
+        }
+        else
+        {
+            // No paint applied — restore the pre-stroke document.
+            _document = _paintUndo;
+            RebuildComposite();
+            RefreshPreview();
         }
 
         _paintUndo = null;
         _paintDrew = false;
-        CommitDisplay(SessionChangeKind.Full);
+        ClearPaintDirty();
+        RaiseChanged(SessionChangeKind.Full);
         return changed;
     }
 
@@ -633,6 +664,7 @@ public sealed class ImageSession : IDisposable
         _document = _paintUndo;
         _paintUndo = null;
         _paintDrew = false;
+        ClearPaintDirty();
         CommitDisplay(SessionChangeKind.Full);
     }
 
@@ -651,7 +683,7 @@ public sealed class ImageSession : IDisposable
         MacroRunner.ValidateOrThrow(macro);
 
         EndPreview();
-        var undoSnapshot = _document.Clone();
+        var undoSnapshot = _document;
         var work = _document.Clone();
 
         var composite = await Task.Run(
@@ -683,6 +715,7 @@ public sealed class ImageSession : IDisposable
             throw new InvalidOperationException("No image loaded.");
         if (width < 1 || height < 1)
             throw new ArgumentOutOfRangeException(nameof(width), "Canvas size must be at least 1×1.");
+        LabDecodeLimits.Interactive.EnsureDimensions(width, height, "Canvas");
         if (_document.Width == width && _document.Height == height)
             return;
 
@@ -856,9 +889,10 @@ public sealed class ImageSession : IDisposable
     public void Dispose()
     {
         EndPreview();
-        _layerMoveUndo = null;
+        _layerMoving = false;
         _paintUndo = null;
         _paintDrew = false;
+        ClearPaintDirty();
         _preview?.Dispose();
         _preview = null;
         _history.Clear();
@@ -880,9 +914,10 @@ public sealed class ImageSession : IDisposable
     )
     {
         EndPreview();
-        _layerMoveUndo = null;
+        _layerMoving = false;
         _paintUndo = null;
         _paintDrew = false;
+        ClearPaintDirty();
         _preview?.Dispose();
         _preview = null;
         if (clearHistory)
@@ -907,6 +942,67 @@ public sealed class ImageSession : IDisposable
 
     private void RebuildComposite() => _composite = _document?.Composite();
 
+    /// <summary>
+    /// Caps paint/move preview rebuilds to ~60 Hz; call <see cref="FlushPreviewRefresh"/> on end.
+    /// </summary>
+    private void RequestPreviewRefresh()
+    {
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        var minInterval = System.Diagnostics.Stopwatch.Frequency / 60;
+        if (_lastDisplayTimestamp != 0 && now - _lastDisplayTimestamp < minInterval)
+            return;
+
+        FlushPreviewRefresh(now);
+    }
+
+    private void FlushPreviewRefresh(long timestamp = 0)
+    {
+        _lastDisplayTimestamp =
+            timestamp != 0 ? timestamp : System.Diagnostics.Stopwatch.GetTimestamp();
+
+        var dirtyY0 = _paintDirtyY0;
+        var dirtyY1 = _paintDirtyY1;
+        var useDirty =
+            _paintUndo is not null
+            && dirtyY1 > dirtyY0
+            && _composite is not null
+            && _document is not null
+            && LayerCompositor.TryCopyDirtyRows(_document, _composite, dirtyY0, dirtyY1);
+
+        if (useDirty)
+        {
+            RefreshPreview(dirtyY0, dirtyY1);
+            ClearPaintDirty();
+        }
+        else
+        {
+            RebuildComposite();
+            RefreshPreview();
+            ClearPaintDirty();
+        }
+
+        RaiseChanged(SessionChangeKind.PreviewOnly);
+    }
+
+    private void ExpandPaintDirty(int layerY0, int layerY1)
+    {
+        if (_document is null)
+            return;
+
+        var docY0 = layerY0 + _document.ActiveLayer.Y;
+        var docY1 = layerY1 + _document.ActiveLayer.Y;
+        if (docY0 < _paintDirtyY0)
+            _paintDirtyY0 = docY0;
+        if (docY1 > _paintDirtyY1)
+            _paintDirtyY1 = docY1;
+    }
+
+    private void ClearPaintDirty()
+    {
+        _paintDirtyY0 = int.MaxValue;
+        _paintDirtyY1 = -1;
+    }
+
     private Image GetOriginalComposite()
     {
         if (_original is null)
@@ -922,7 +1018,7 @@ public sealed class ImageSession : IDisposable
         _showingAnimationFrame = false;
     }
 
-    private void RefreshPreview()
+    private void RefreshPreview(int y0 = 0, int y1Exclusive = int.MaxValue)
     {
         if (_composite is null)
         {
@@ -931,7 +1027,7 @@ public sealed class ImageSession : IDisposable
         }
         else
         {
-            _preview = AvaloniaImageBridge.UpdateOrCreate(_preview, _composite);
+            _preview = AvaloniaImageBridge.UpdateOrCreate(_preview, _composite, y0, y1Exclusive);
         }
 
         _showingAnimationFrame = false;
