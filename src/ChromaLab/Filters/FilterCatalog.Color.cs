@@ -36,7 +36,7 @@ public static partial class FilterCatalog
                 "greyscale",
                 "Color",
                 "_Greyscale",
-                c => c.Greyscale(),
+                c => c.Grayscale(),
                 "blend",
                 "Greyscale"
             ),

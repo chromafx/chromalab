@@ -914,7 +914,7 @@ public sealed class ImageSession : IDisposable
             return 100;
 
         index = Math.Clamp(index, 0, _animation.Count - 1);
-        var centiseconds = _animation.GetFrameDelay(index);
+        var centiseconds = _animation.GetFrameDelayCs(index);
         return centiseconds <= 0 ? 100 : Math.Max(20, centiseconds * 10);
     }
 
