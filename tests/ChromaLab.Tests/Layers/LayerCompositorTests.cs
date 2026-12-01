@@ -70,9 +70,9 @@ public class LayerCompositorTests
         var composite = LayerCompositor.Composite(doc);
         var pixel = composite[0, 0];
         // Multiply red over white → red; 50% opacity softens G/B toward white's neighbors.
-        Assert.Equal(255, pixel.Red);
-        Assert.True(pixel.Green < 255);
-        Assert.True(pixel.Blue < 255);
+        Assert.Equal(255, pixel.R);
+        Assert.True(pixel.G < 255);
+        Assert.True(pixel.B < 255);
         Assert.NotEqual(TestImages.White, pixel);
         Assert.NotEqual(TestImages.Red, pixel);
     }

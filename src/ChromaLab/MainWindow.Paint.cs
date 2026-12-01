@@ -66,7 +66,7 @@ public partial class MainWindow
         {
             var idx = Array.FindIndex(
                 FgPresets,
-                c => c.Red == color.Red && c.Green == color.Green && c.Blue == color.Blue
+                c => c.R == color.R && c.G == color.G && c.B == color.B
             );
             if (idx >= 0)
                 _fgPresetIndex = idx;
@@ -85,12 +85,12 @@ public partial class MainWindow
     private void RefreshFgSwatch()
     {
         FgSwatch.Background = new SolidColorBrush(
-            MediaColor.FromArgb(_fgColor.Alpha, _fgColor.Red, _fgColor.Green, _fgColor.Blue)
+            MediaColor.FromArgb(_fgColor.A, _fgColor.R, _fgColor.G, _fgColor.B)
         );
         FgHexText.Text = FormatFgHex(_fgColor);
     }
 
-    private static string FormatFgHex(FxColor c) => $"#{c.Red:X2}{c.Green:X2}{c.Blue:X2}";
+    private static string FormatFgHex(FxColor c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 
     private bool TryDocPoint(PointerEventArgs e, out int docX, out int docY)
     {

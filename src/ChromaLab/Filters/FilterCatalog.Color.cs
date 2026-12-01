@@ -33,12 +33,12 @@ public static partial class FilterCatalog
     private static FilterEntry[] BuildColor() =>
         [
             Instant(
-                "greyscale",
+                "grayscale",
                 "Color",
-                "_Greyscale",
+                "_Grayscale",
                 c => c.Grayscale(),
                 "blend",
-                "Greyscale"
+                "Grayscale"
             ),
             Instant(
                 "invert",

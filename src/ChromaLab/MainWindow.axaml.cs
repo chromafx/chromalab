@@ -371,7 +371,7 @@ public partial class MainWindow : Window
         {
             PaintHint.Text =
                 "Click to flood-fill the active layer. Honors Select region when present.";
-            StatusText.Text = $"Fill — {_fgColor.Red:X2}{_fgColor.Green:X2}{_fgColor.Blue:X2}";
+            StatusText.Text = $"Fill — {_fgColor.R:X2}{_fgColor.G:X2}{_fgColor.B:X2}";
             RefreshSelectionOverlay();
         }
         else if (tool == CanvasTool.Pencil)

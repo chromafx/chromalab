@@ -40,11 +40,11 @@ public static partial class FilterCatalog
             ),
             Instant("solarize", "Effects", "Solarize", c => c.Solarize()),
             Parametric(
-                "pixellate",
+                "pixelate",
                 "Effects",
-                "Pixellate",
+                "Pixelate",
                 [Int("size", "Pixel size", 8, 2, 64)],
-                (c, v) => c.Pixellate(v.GetInt("size"))
+                (c, v) => c.Pixelate(v.GetInt("size"))
             ),
             Parametric(
                 "noise",

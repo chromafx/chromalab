@@ -70,9 +70,9 @@ public class MacroRunnerTests
         };
         MacroRunner.Apply(image, macro, TestContext.Current.CancellationToken);
         var after = image.PixelSpan[0];
-        Assert.Equal(55, after.Red);
-        Assert.Equal(155, after.Green);
-        Assert.Equal(205, after.Blue);
+        Assert.Equal(55, after.R);
+        Assert.Equal(155, after.G);
+        Assert.Equal(205, after.B);
     }
 
     [Fact]
