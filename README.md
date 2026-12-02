@@ -36,7 +36,7 @@ dotnet run --project src/ChromaLab -p:UseLocalChromaFx=false
 
 Tag `v*.*.*` to publish zips via [GitHub Actions](.github/workflows/release.yml). `workflow_dispatch` builds the same zips as artifacts without creating a release.
 
-Bump the library pin with `-p:ChromaFxPackageVersion=0.6.x` (default `0.6.7`) when you want release builds on a newer ChromaFx line.
+Bump the library pin with `-p:ChromaFxPackageVersion=0.7.x` (default `0.7.0`) when you want release builds on a newer ChromaFx line.
 
 ## What’s wired
 
@@ -60,7 +60,7 @@ CI runs the same against NuGet ChromaFx (`UseLocalChromaFx=false`) on PRs and `m
 
 ## Status
 
-**v0.5.0** · ChromaFx **0.6.7**.
+**v0.5.0** · ChromaFx **0.7.0**.
 
 ## License
 
