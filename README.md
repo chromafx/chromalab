@@ -41,7 +41,7 @@ Bump the library pin with `-p:ChromaFxPackageVersion=0.7.x` (default `0.7.0`) wh
 ## What’s wired
 
 - **Editor** — top bar, Tools / Filters rail, checkerboard canvas, inspector + layers, status bar; Lucide toolbar icons (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))
-- **Document** — Open / Save / Save As… / Export… / Reset; drag-and-drop; dirty marker + Save / Don’t Save / Cancel; undo/redo (24); async busy state
+- **Document** — Open / Save / Save As… / Export… / Reset; drag-and-drop; dirty marker + Save / Don’t Save / Cancel; undo/redo (24 steps, ~1 GiB snapshot budget); layer add/duplicate capped at 128 M total layer pixels; async busy state
 - **Tools & canvas** — Hand/pan, Move, Select, Crop, Eyedropper / Fill / Pencil (FG color + size), Rotate/Flip; Resize / Rotate / Skew / Perspective / Curves (inspector); Canvas Size… (W×H only); zoom/pan (wheel, shortcuts); hold-to-compare (Space)
 - **Filters** — searchable catalog; live preview → Apply (undo) / Cancel; Randomize; variant strip; Alt-click for `cx`/`cy`; compare shows PSNR/SSIM vs open-original
 - **Layers & ORA** — thumbs, visibility, opacity, blend mode, reorder, Add / Duplicate / Delete; filters target active layer; OpenRaster open/save (lab-only; nested groups flatten); Export is flattened stills
