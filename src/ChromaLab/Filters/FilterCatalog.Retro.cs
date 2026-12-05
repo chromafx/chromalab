@@ -151,6 +151,40 @@ public static partial class FilterCatalog
                     c.Halftone(v.GetInt("cell"), v.GetFloat("angle"), v.GetFloat("strength"))
             ),
             Parametric(
+                "scanlines",
+                "Retro",
+                "Scanlines",
+                [
+                    Float("strength", "Strength", 0.55, 0, 1, 0.05),
+                    Int("spacing", "Spacing", 2, 1, 16),
+                ],
+                (c, v) => c.Scanlines(v.GetFloat("strength"), v.GetInt("spacing"))
+            ),
+            Parametric(
+                "crt",
+                "Retro",
+                "CRT",
+                [
+                    Float("strength", "Strength", 1, 0, 1, 0.05),
+                    Float("curvature", "Curvature", 0.06, 0, 0.5, 0.01),
+                    Float("mask", "RGB mask", 0.18, 0, 1, 0.05),
+                    Float("scanStrength", "Scanlines", 0.45, 0, 1, 0.05),
+                    Int("scanSpacing", "Scan spacing", 2, 1, 16),
+                    Choice("border", "Border", "black", CrtBorderChoices),
+                ],
+                (c, v) =>
+                    c.Crt(
+                        v.GetFloat("strength"),
+                        v.GetFloat("curvature"),
+                        v.GetFloat("mask"),
+                        v.GetFloat("scanStrength"),
+                        v.GetInt("scanSpacing"),
+                        v.GetChoice("border") == "transparent"
+                            ? new Color(0, 0, 0, 0)
+                            : null
+                    )
+            ),
+            Parametric(
                 "chroma-ab",
                 "Retro",
                 "Chromatic aberration",

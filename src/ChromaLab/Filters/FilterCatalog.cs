@@ -67,6 +67,12 @@ public static partial class FilterCatalog
         new(nameof(VgaPaletteMode.Adaptive256), "Adaptive 256"),
     ];
 
+    private static readonly FilterChoice[] CrtBorderChoices =
+    [
+        new("black", "Black"),
+        new("transparent", "Transparent"),
+    ];
+
     private static readonly FilterChoice[] BevelStyleChoices =
     [
         new(nameof(BevelStyle.Raised), "Raised"),
