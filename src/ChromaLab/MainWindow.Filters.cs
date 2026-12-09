@@ -75,10 +75,10 @@ public partial class MainWindow
     private IBrush ResolveFavoriteBrush(string filterId) =>
         filterId switch
         {
-            "invert" => this.FindResource("IconAccentGradient") as IBrush
-                ?? Brushes.DodgerBlue,
-            "websafe" => this.FindResource("IconWebsafeGradient") as IBrush
-                ?? Brushes.SteelBlue,
+            "invert" => this.FindResource("IconAccentBrush") as IBrush
+                ?? Brushes.Cyan,
+            "websafe" => this.FindResource("IconSuccessBrush") as IBrush
+                ?? Brushes.CadetBlue,
             _ => this.FindResource("IconMutedBrush") as IBrush ?? Brushes.Silver,
         };
 
@@ -106,7 +106,7 @@ public partial class MainWindow
                 SetRailMode(LeftRailMode.Filters);
             Inspector.Select(entry);
             FilterBrowser.SetSelectedEntry(entry.Id);
-            StatusText.Text = $"{entry.DisplayName} — preview; Apply to commit";
+            StatusText.Text = $"Preview · {entry.DisplayName}";
             return;
         }
 
@@ -216,17 +216,17 @@ public partial class MainWindow
         SetBusy(true, $"{label}…");
         try
         {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
             var region = CurrentFilterRegion();
             _session.EnsureFilterGrowthFits(entry.Id, values, region);
             await _session.MutateAsync(ctx => entry.Apply(ctx, values), region);
-            sw.Stop();
             // Macros stay full-frame for v1 (region not recorded).
             _macroRecorder.Record(entry, values);
-            var where = region is null ? _session.SizeLabel : "selection";
+            var where = region is null ? null : "selection";
             StatusText.Text = _macroRecorder.IsRecording
-                ? $"Recording · {_macroRecorder.StepCount} · {label} · {sw.ElapsedMilliseconds} ms"
-                : $"{label} · {where} · {sw.ElapsedMilliseconds} ms";
+                ? $"Recording · {_macroRecorder.StepCount} · {label}"
+                : where is null
+                    ? label
+                    : $"{label} · {where}";
             RefreshMacroMenuUi(!_busy, _session.HasImage && !_busy);
         }
         catch (Exception ex)

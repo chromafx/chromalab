@@ -47,7 +47,7 @@ public partial class MainWindow
         var path = files[0].TryGetLocalPath();
         if (path is null)
         {
-            StatusText.Text = "Could not resolve a local path for that file.";
+            StatusText.Text = "Couldn't open that file.";
             return;
         }
 
@@ -84,7 +84,7 @@ public partial class MainWindow
         {
             CancelTransientModes(clearInspector: true);
             _session.Reset();
-            StatusText.Text = $"Reset · {_session.SizeLabel}";
+            StatusText.Text = "Reset";
         }
         catch (Exception ex)
         {
@@ -122,7 +122,7 @@ public partial class MainWindow
             return;
         CancelTransientModes(clearInspector: true);
         if (_session.Undo())
-            StatusText.Text = $"Undo · {_session.SizeLabel}";
+            StatusText.Text = "Undo";
     }
 
     private void TryRedo()
@@ -131,7 +131,7 @@ public partial class MainWindow
             return;
         CancelTransientModes(clearInspector: true);
         if (_session.Redo())
-            StatusText.Text = $"Redo · {_session.SizeLabel}";
+            StatusText.Text = "Redo";
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)
@@ -174,7 +174,7 @@ public partial class MainWindow
         {
             await _session.OpenAsync(path);
             _viewport.FitPending = true;
-            StatusText.Text = $"Opened {_session.DisplayName}";
+            StatusText.Text = $"Opened · {_session.DisplayName}";
             Dispatcher.UIThread.Post(FitToWindow, DispatcherPriority.Loaded);
         }
         catch (Exception ex)
@@ -197,7 +197,7 @@ public partial class MainWindow
         try
         {
             await _session.SaveAsync(_session.Path, encoder);
-            StatusText.Text = $"Saved → {_session.DisplayName}";
+            StatusText.Text = $"Saved · {_session.DisplayName}";
             return true;
         }
         catch (Exception ex)
@@ -226,7 +226,7 @@ public partial class MainWindow
         try
         {
             await _session.SaveAsync(result.Path, result.Encoder);
-            StatusText.Text = $"Saved → {_session.DisplayName} ({result.Format.DisplayName})";
+            StatusText.Text = $"Saved · {_session.DisplayName}";
             return true;
         }
         catch (Exception ex)
@@ -255,8 +255,7 @@ public partial class MainWindow
         try
         {
             await _session.ExportAsync(result.Path, result.Encoder);
-            StatusText.Text =
-                $"Exported → {Path.GetFileName(result.Path)} ({result.Format.DisplayName})";
+            StatusText.Text = $"Exported · {Path.GetFileName(result.Path)}";
         }
         catch (Exception ex)
         {

@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="ChromaLab.Controls.FilterCatalogView">
   <DockPanel>
-    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
       <Button Name="ClearSearchButton"
               DockPanel.Dock="Right"
               Content="×"
@@ -16,9 +16,17 @@
                PlaceholderText="Search filters…"
                MinHeight="32" />
     </DockPanel>
+
+    <ScrollViewer DockPanel.Dock="Top"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Disabled"
+                  Margin="0,0,0,8">
+      <WrapPanel Name="ChipsHost" Orientation="Horizontal" />
+    </ScrollViewer>
+
     <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollBarVisibility="Auto">
-      <StackPanel Name="GroupsHost" Spacing="10" />
+      <StackPanel Name="GroupsHost" Spacing="4" />
     </ScrollViewer>
   </DockPanel>
 </UserControl>

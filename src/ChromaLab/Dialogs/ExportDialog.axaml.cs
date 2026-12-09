@@ -138,7 +138,8 @@ public partial class ExportDialog : Window
     private void UpdateNativeHint()
     {
         NativeHint.IsVisible =
-            FormatCombo.SelectedItem is ExportFormat { IsNative: true };
+            FormatCombo.SelectedItem is ExportFormat { IsNative: true }
+            && !NativeCodecSupport.IsAvailable;
     }
 
     private async Task BrowseAsync()

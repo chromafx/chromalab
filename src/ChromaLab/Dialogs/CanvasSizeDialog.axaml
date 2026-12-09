@@ -14,16 +14,17 @@
                 HorizontalAlignment="Right"
                 Spacing="8"
                 Margin="0,20,0,0">
-      <Button Name="OkButton" Content="OK" MinWidth="88" IsDefault="True" />
+      <Button Name="OkButton" Content="OK" Classes="accent" MinWidth="88" IsDefault="True" />
       <Button Name="CancelButton" Content="Cancel" MinWidth="88" IsCancel="True" />
     </StackPanel>
     <StackPanel Spacing="12">
-      <TextBlock Text="Change the document canvas size. Layer pixels stay as-is; content outside the new canvas is clipped on display."
+      <TextBlock Text="Change the document canvas size. Layer pixels stay as-is."
                  TextWrapping="Wrap"
                  FontSize="12"
-                 Opacity="0.8" />
+                 Foreground="{DynamicResource EditorMutedBrush}" />
       <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="10" ColumnSpacing="12">
-        <TextBlock Grid.Row="0" Grid.Column="0" Text="Width" VerticalAlignment="Center" />
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="Width" VerticalAlignment="Center"
+                   Foreground="{DynamicResource EditorMutedBrush}" />
         <NumericUpDown Name="WidthBox"
                        Grid.Row="0" Grid.Column="1"
                        Minimum="1"
@@ -31,7 +32,8 @@
                        Increment="1"
                        FormatString="0"
                        HorizontalAlignment="Stretch" />
-        <TextBlock Grid.Row="1" Grid.Column="0" Text="Height" VerticalAlignment="Center" />
+        <TextBlock Grid.Row="1" Grid.Column="0" Text="Height" VerticalAlignment="Center"
+                   Foreground="{DynamicResource EditorMutedBrush}" />
         <NumericUpDown Name="HeightBox"
                        Grid.Row="1" Grid.Column="1"
                        Minimum="1"

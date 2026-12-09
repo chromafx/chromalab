@@ -79,7 +79,7 @@ public partial class MainWindow
     {
         _fgPresetIndex = (_fgPresetIndex + 1) % FgPresets.Length;
         SetFgColor(FgPresets[_fgPresetIndex]);
-        StatusText.Text = $"Foreground · {FormatFgHex(_fgColor)}";
+        StatusText.Text = $"Color · {FormatFgHex(_fgColor)}";
     }
 
     private void RefreshFgSwatch()
@@ -107,7 +107,7 @@ public partial class MainWindow
     {
         if (!_session.TrySampleComposite(docX, docY, out var color))
         {
-            StatusText.Text = "Eyedropper — click the image";
+            StatusText.Text = "Eyedropper";
             return;
         }
 
@@ -125,7 +125,7 @@ public partial class MainWindow
                 ? region is null
                     ? $"Fill · {FormatFgHex(_fgColor)}"
                     : $"Fill · {FormatFgHex(_fgColor)} · selection"
-                : "Fill missed the active layer";
+                : "Outside active layer";
         }
         catch (Exception ex)
         {
@@ -139,7 +139,7 @@ public partial class MainWindow
         CancelPreviewWork();
         if (!_session.BeginPaintStroke(_fgColor, docX, docY, StrokeSize))
         {
-            StatusText.Text = "Pencil missed the active layer";
+            StatusText.Text = "Outside active layer";
             return;
         }
 
@@ -161,7 +161,7 @@ public partial class MainWindow
         var changed = _session.EndPaintStroke();
         StatusText.Text = changed
             ? $"Pencil · {FormatFgHex(_fgColor)}"
-            : "Pencil — drag on the active layer";
+            : "Pencil";
     }
 
     private void CancelOrEndPaint(bool commit)
@@ -173,7 +173,7 @@ public partial class MainWindow
         else
         {
             _session.CancelPaintStroke(commit: false);
-            StatusText.Text = "Pencil cancelled";
+            StatusText.Text = "Cancelled";
         }
     }
 }

@@ -4,38 +4,31 @@
              Name="ChromaLab"
              RequestedThemeVariant="Dark">
   <Application.Resources>
-    <SolidColorBrush x:Key="EditorPanelBrush">#FF1A1D23</SolidColorBrush>
-    <SolidColorBrush x:Key="EditorCanvasBrush">#FF12141A</SolidColorBrush>
-    <SolidColorBrush x:Key="EditorBorderBrush">#FF2A2F3A</SolidColorBrush>
-    <SolidColorBrush x:Key="EditorAccentBrush">#FF3D8FD1</SolidColorBrush>
-    <SolidColorBrush x:Key="EditorAccentMutedBrush">#403D8FD1</SolidColorBrush>
-    <SolidColorBrush x:Key="EditorToolSelectedBrush">#FF243447</SolidColorBrush>
+    <!-- Brand-aligned with chromafx.net -->
+    <SolidColorBrush x:Key="EditorPanelBrush">#FF12182C</SolidColorBrush>
+    <SolidColorBrush x:Key="EditorSurfaceBrush">#FF171E36</SolidColorBrush>
+    <SolidColorBrush x:Key="EditorCanvasBrush">#FF0B1020</SolidColorBrush>
+    <SolidColorBrush x:Key="EditorBorderBrush">#2E9AA3B5</SolidColorBrush>
+    <SolidColorBrush x:Key="EditorAccentBrush">#FF35E0FF</SolidColorBrush>
+    <SolidColorBrush x:Key="EditorAccentMutedBrush">#2435E0FF</SolidColorBrush>
+    <SolidColorBrush x:Key="EditorAccentForegroundBrush">#FF0B1020</SolidColorBrush>
+    <SolidColorBrush x:Key="EditorToolSelectedBrush">#2435E0FF</SolidColorBrush>
+    <SolidColorBrush x:Key="EditorTextBrush">#FFF4F7FB</SolidColorBrush>
+    <SolidColorBrush x:Key="EditorMutedBrush">#FF9AA3B5</SolidColorBrush>
     <DrawingBrush x:Key="CheckerBrush" TileMode="Tile" DestinationRect="0,0,16,16" Stretch="None">
       <DrawingBrush.Drawing>
         <DrawingGroup>
-          <GeometryDrawing Brush="#FF2A2E36" Geometry="M0,0 H16 V16 H0 Z" />
-          <GeometryDrawing Brush="#FF1E2229" Geometry="M0,0 H8 V8 H0 Z M8,8 H16 V16 H8 Z" />
+          <GeometryDrawing Brush="#FF171E36" Geometry="M0,0 H16 V16 H0 Z" />
+          <GeometryDrawing Brush="#FF12182C" Geometry="M0,0 H8 V8 H0 Z M8,8 H16 V16 H8 Z" />
         </DrawingGroup>
       </DrawingBrush.Drawing>
     </DrawingBrush>
 
     <!-- Icon brush kit (tints for Lucide stroke icons) -->
-    <SolidColorBrush x:Key="IconMutedBrush">#FFB8C0CC</SolidColorBrush>
-    <SolidColorBrush x:Key="IconAccentBrush">#FF4AA3E0</SolidColorBrush>
+    <SolidColorBrush x:Key="IconMutedBrush">#FF9AA3B5</SolidColorBrush>
+    <SolidColorBrush x:Key="IconAccentBrush">#FF35E0FF</SolidColorBrush>
     <SolidColorBrush x:Key="IconDangerBrush">#FFE07A8A</SolidColorBrush>
     <SolidColorBrush x:Key="IconSuccessBrush">#FF5CB8A0</SolidColorBrush>
-    <LinearGradientBrush x:Key="IconAccentGradient" StartPoint="0%,0%" EndPoint="100%,100%">
-      <GradientStop Color="#FF5EC8E8" Offset="0" />
-      <GradientStop Color="#FF3D8FD1" Offset="1" />
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="IconSuccessGradient" StartPoint="0%,0%" EndPoint="100%,100%">
-      <GradientStop Color="#FF7AD4BC" Offset="0" />
-      <GradientStop Color="#FF3FA88A" Offset="1" />
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="IconWebsafeGradient" StartPoint="0%,0%" EndPoint="100%,100%">
-      <GradientStop Color="#FF8B9DC3" Offset="0" />
-      <GradientStop Color="#FF5A7AB0" Offset="1" />
-    </LinearGradientBrush>
   </Application.Resources>
 
   <Application.Styles>
@@ -47,6 +40,7 @@
       <Setter Property="Margin" Value="1,0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
     </Style>
     <Style Selector="Button.tool:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource EditorToolSelectedBrush}" />
@@ -57,11 +51,37 @@
     <Style Selector="Button.tool:disabled">
       <Setter Property="Opacity" Value="0.4" />
     </Style>
+    <Style Selector="Button.tool-strip">
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Padding" Value="8" />
+      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.tool-strip:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource EditorToolSelectedBrush}" />
+    </Style>
+    <Style Selector="Button.tool-strip.selected">
+      <Setter Property="Background" Value="{DynamicResource EditorToolSelectedBrush}" />
+    </Style>
+    <Style Selector="Button.tool-strip:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
     <Style Selector="Separator.tool-sep">
       <Setter Property="Margin" Value="6,4" />
       <Setter Property="Width" Value="1" />
       <Setter Property="Height" Value="20" />
       <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{DynamicResource EditorBorderBrush}" />
+    </Style>
+    <Style Selector="Separator.tool-strip-sep">
+      <Setter Property="Margin" Value="8,6" />
+      <Setter Property="Height" Value="1" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="{DynamicResource EditorBorderBrush}" />
     </Style>
     <Style Selector="Button.rail-tab">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -70,15 +90,18 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="FontSize" Value="12" />
+      <Setter Property="CornerRadius" Value="6" />
     </Style>
     <Style Selector="Button.rail-tab.selected">
       <Setter Property="Background" Value="{DynamicResource EditorToolSelectedBrush}" />
       <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource EditorAccentBrush}" />
     </Style>
     <Style Selector="Button.catalog-entry">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="FontSize" Value="12" />
+      <Setter Property="CornerRadius" Value="6" />
     </Style>
     <Style Selector="Button.catalog-entry:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource EditorToolSelectedBrush}" />
@@ -89,15 +112,48 @@
     </Style>
     <Style Selector="Button.accent">
       <Setter Property="Background" Value="{DynamicResource EditorAccentBrush}" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Foreground" Value="{DynamicResource EditorAccentForegroundBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="CornerRadius" Value="6" />
     </Style>
     <Style Selector="Button.accent:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#FF5AA3E0" />
+      <Setter Property="Background" Value="#FF5EE8FF" />
+      <Setter Property="Foreground" Value="{DynamicResource EditorAccentForegroundBrush}" />
     </Style>
     <Style Selector="Button.rail-tab:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource EditorToolSelectedBrush}" />
     </Style>
     <Style Selector="Border.layer-row:pointerover">
+      <Setter Property="Background" Value="{DynamicResource EditorToolSelectedBrush}" />
+    </Style>
+    <Style Selector="TextBlock.section-label">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource EditorMutedBrush}" />
+      <Setter Property="Margin" Value="4,0,4,4" />
+    </Style>
+    <Style Selector="Button.filter-chip">
+      <Setter Property="Background" Value="{DynamicResource EditorSurfaceBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource EditorMutedBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Padding" Value="8,4" />
+    </Style>
+    <Style Selector="Button.filter-chip:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource EditorToolSelectedBrush}" />
+    </Style>
+    <Style Selector="Button.filter-chip.selected">
+      <Setter Property="Background" Value="{DynamicResource EditorAccentMutedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource EditorAccentBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.filter-group">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="Button.filter-group:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource EditorToolSelectedBrush}" />
     </Style>
   </Application.Styles>

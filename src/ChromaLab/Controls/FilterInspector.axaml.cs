@@ -128,8 +128,7 @@ public partial class FilterInspector : UserControl
         ClearVariants();
         TitleText.Text = "No filter selected";
         HintText.IsVisible = true;
-        HintText.Text =
-            "Pick a filter from the left rail. Parametric effects preview live; Apply commits to undo.";
+        HintText.Text = "Choose a filter to adjust.";
         UpdateButtons();
     }
 

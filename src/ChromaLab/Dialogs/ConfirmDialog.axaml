@@ -14,12 +14,13 @@
                 HorizontalAlignment="Right"
                 Spacing="8"
                 Margin="0,20,0,0">
-      <Button Name="SaveButton" Content="Save…" MinWidth="88" IsDefault="True" />
+      <Button Name="SaveButton" Content="Save…" Classes="accent" MinWidth="88" IsDefault="True" />
       <Button Name="DiscardButton" Content="Don't Save" MinWidth="88" />
       <Button Name="CancelButton" Content="Cancel" MinWidth="88" IsCancel="True" />
     </StackPanel>
     <TextBlock Name="MessageText"
                TextWrapping="Wrap"
-               FontSize="13" />
+               FontSize="13"
+               Foreground="{DynamicResource EditorTextBrush}" />
   </DockPanel>
 </Window>

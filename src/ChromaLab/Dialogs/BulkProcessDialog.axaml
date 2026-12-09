@@ -23,13 +23,13 @@
     <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="12">
-        <TextBlock Text="Apply a saved macro to every still image in a folder. The open document is unchanged."
+        <TextBlock Text="Apply a saved macro to every still image in a folder."
                    FontSize="12"
-                   Opacity="0.7"
+                   Foreground="{DynamicResource EditorMutedBrush}"
                    TextWrapping="Wrap" />
 
         <StackPanel Spacing="4">
-          <TextBlock Text="Macro" FontSize="12" Opacity="0.85" />
+          <TextBlock Text="Macro" FontSize="12" Foreground="{DynamicResource EditorMutedBrush}" />
           <DockPanel>
             <Button Name="BrowseMacroButton"
                     DockPanel.Dock="Right"
@@ -41,7 +41,7 @@
         </StackPanel>
 
         <StackPanel Spacing="4">
-          <TextBlock Text="Input folder" FontSize="12" Opacity="0.85" />
+          <TextBlock Text="Input folder" FontSize="12" Foreground="{DynamicResource EditorMutedBrush}" />
           <DockPanel>
             <Button Name="BrowseInputButton"
                     DockPanel.Dock="Right"
@@ -53,7 +53,7 @@
         </StackPanel>
 
         <StackPanel Spacing="4">
-          <TextBlock Text="Output folder" FontSize="12" Opacity="0.85" />
+          <TextBlock Text="Output folder" FontSize="12" Foreground="{DynamicResource EditorMutedBrush}" />
           <DockPanel>
             <Button Name="BrowseOutputButton"
                     DockPanel.Dock="Right"
@@ -65,12 +65,12 @@
         </StackPanel>
 
         <StackPanel Spacing="4">
-          <TextBlock Text="Output suffix" FontSize="12" Opacity="0.85" />
+          <TextBlock Text="Output suffix" FontSize="12" Foreground="{DynamicResource EditorMutedBrush}" />
           <TextBox Name="SuffixBox" Text="-macro" />
         </StackPanel>
 
         <StackPanel Spacing="4">
-          <TextBlock Text="Format" FontSize="12" Opacity="0.85" />
+          <TextBlock Text="Format" FontSize="12" Foreground="{DynamicResource EditorMutedBrush}" />
           <ComboBox Name="FormatCombo" MinHeight="32" HorizontalAlignment="Stretch" />
         </StackPanel>
 

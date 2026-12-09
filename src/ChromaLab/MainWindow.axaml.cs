@@ -82,7 +82,7 @@ public partial class MainWindow : Window
         SetCanvasTool(CanvasTool.Hand);
         RefreshUi();
         NativeCodecSupport.EnsureProbed();
-        StatusText.Text = NativeCodecSupport.Detail;
+        StatusText.Text = "Ready";
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -94,7 +94,7 @@ public partial class MainWindow : Window
         if (_busy)
         {
             e.Cancel = true;
-            StatusText.Text = "Wait for the current operation to finish.";
+            StatusText.Text = "Still working…";
             return;
         }
 
@@ -328,11 +328,7 @@ public partial class MainWindow : Window
         var selecting = tool == CanvasTool.Select;
         var cropping = tool == CanvasTool.Crop;
         var painting = tool is CanvasTool.Eyedropper or CanvasTool.Fill or CanvasTool.Pencil;
-        MoveHint.IsVisible = moving;
-        PaintHint.IsVisible = painting;
-        SelectHint.IsVisible = selecting;
         SelectActions.IsVisible = selecting;
-        CropHint.IsVisible = cropping;
         CropActions.IsVisible = cropping;
         CropOverlay.IsVisible = cropping;
         PreviewFrame.Cursor =
@@ -345,43 +341,57 @@ public partial class MainWindow : Window
         if (cropping)
         {
             ClearFilterSelection();
-            StatusText.Text = "Crop — drag a rectangle on the active layer";
+            SetToolHint("Drag a crop rectangle, then Apply.");
+            StatusText.Text = "Crop";
         }
         else if (selecting)
         {
             ClearCropSelection();
             RefreshSelectionOverlay();
+            SetToolHint("Drag a region for filters. Esc clears.");
             StatusText.Text = _select.HasRect
-                ? $"Selection {_select.Rect!.Value.Width:0}×{_select.Rect.Value.Height:0} — filters apply inside; Esc clears"
-                : "Select — drag a filter region on the canvas";
+                ? $"Selection {_select.Rect!.Value.Width:0}×{_select.Rect.Value.Height:0}"
+                : "Select";
         }
         else if (moving)
         {
             ClearCropSelection();
             RefreshSelectionOverlay();
-            StatusText.Text = "Move — drag the active layer; arrows nudge (Shift = 10px)";
+            SetToolHint("Drag the active layer. Arrows nudge.");
+            StatusText.Text = "Move";
         }
         else if (tool == CanvasTool.Eyedropper)
         {
-            PaintHint.Text = "Click the canvas to sample the composite into the foreground color.";
-            StatusText.Text = "Eyedropper — click to sample";
+            SetToolHint("Click the canvas to sample color.");
+            StatusText.Text = "Eyedropper";
             RefreshSelectionOverlay();
         }
         else if (tool == CanvasTool.Fill)
         {
-            PaintHint.Text =
-                "Click to flood-fill the active layer. Honors Select region when present.";
-            StatusText.Text = $"Fill — {_fgColor.R:X2}{_fgColor.G:X2}{_fgColor.B:X2}";
+            SetToolHint("Click to flood-fill the active layer.");
+            StatusText.Text = $"Fill · {FormatFgHex(_fgColor)}";
             RefreshSelectionOverlay();
         }
         else if (tool == CanvasTool.Pencil)
         {
-            PaintHint.Text = "Drag to draw on the active layer. Esc cancels the stroke.";
-            StatusText.Text = $"Pencil — {FormatFgHex(_fgColor)} · {StrokeSize}px";
+            SetToolHint("Drag to draw. Esc cancels stroke.");
+            StatusText.Text = $"Pencil · {FormatFgHex(_fgColor)} · {StrokeSize}px";
             RefreshSelectionOverlay();
         }
         else
+        {
+            SetToolHint(null);
+            if (!_busy && _session.HasImage)
+                StatusText.Text = "Ready";
             RefreshSelectionOverlay();
+        }
+    }
+
+    private void SetToolHint(string? text)
+    {
+        var show = !string.IsNullOrWhiteSpace(text);
+        ToolHint.IsVisible = show;
+        ToolHint.Text = show ? text! : "";
     }
 
     private void ApplyMenuGestures()
@@ -514,7 +524,7 @@ public partial class MainWindow : Window
                 _session.NudgeActiveLayer(dx, dy);
                 var layer = _session.Document?.ActiveLayer;
                 StatusText.Text =
-                    layer is null ? "Nudged" : $"Nudge · offset {layer.X},{layer.Y}";
+                    layer is null ? "Moved" : $"Moved · {layer.X},{layer.Y}";
             }
             catch (Exception ex)
             {
@@ -602,9 +612,7 @@ public partial class MainWindow : Window
         CancelPreviewWork();
         _session.BeginCompare();
         var metrics = _session.SimilarityVsOriginalLabel();
-        StatusText.Text = metrics is null
-            ? "Comparing with original…"
-            : $"Comparing · {metrics}";
+        StatusText.Text = metrics is null ? "Comparing…" : $"Comparing · {metrics}";
     }
 
     private void EndCompare()
@@ -617,7 +625,7 @@ public partial class MainWindow : Window
 
         if (Inspector.SelectedEntry is not null)
         {
-            StatusText.Text = $"{Inspector.SelectedEntry.DisplayName} — preview; Apply to commit";
+            StatusText.Text = $"Preview · {Inspector.SelectedEntry.DisplayName}";
             Inspector.NotifyValuesChanged();
             return;
         }

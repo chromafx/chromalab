@@ -64,13 +64,13 @@ public partial class MainWindow
             _macroRecorder.Stop();
             StatusText.Text =
                 _macroRecorder.StepCount == 0
-                    ? "Recording stopped (no steps)."
-                    : $"Recording stopped · {_macroRecorder.StepCount} step(s) — Save Macro… to keep";
+                    ? "Recording stopped"
+                    : $"Recording stopped · {_macroRecorder.StepCount} steps";
         }
         else
         {
             _macroRecorder.Start();
-            StatusText.Text = "Recording · apply filters to capture steps";
+            StatusText.Text = "Recording";
         }
 
         RefreshMacroMenuUi(!_busy, _session.HasImage && !_busy);
@@ -104,7 +104,7 @@ public partial class MainWindow
                 name = name[..^".chromafx-macro".Length];
             var macro = _macroRecorder.ToDefinition(string.IsNullOrWhiteSpace(name) ? "Untitled" : name);
             MacroJson.Write(path, macro);
-            StatusText.Text = $"Saved macro · {macro.Steps.Count} step(s) → {Path.GetFileName(path)}";
+            StatusText.Text = $"Saved macro · {Path.GetFileName(path)}";
         }
         catch (Exception ex)
         {
@@ -149,11 +149,8 @@ public partial class MainWindow
         SetBusy(true, $"Macro · {macro.Name}…");
         try
         {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
             await _session.ApplyMacroAsync(macro);
-            sw.Stop();
-            StatusText.Text =
-                $"Macro · {macro.Name} · {macro.Steps.Count} step(s) · {sw.ElapsedMilliseconds} ms";
+            StatusText.Text = $"Macro · {macro.Name}";
         }
         catch (Exception ex)
         {

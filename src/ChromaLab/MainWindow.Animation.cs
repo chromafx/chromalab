@@ -55,7 +55,7 @@ public partial class MainWindow
         _animationPlaying = true;
         _animationFrame = 0;
         _animationLoop = 0;
-        PlayPauseButton.Content = "Pause";
+        SetPlayPauseChrome(playing: true);
         ShowAnimationFrameAndSchedule();
     }
 
@@ -65,7 +65,7 @@ public partial class MainWindow
         _animationTimer = null;
         var wasPlaying = _animationPlaying;
         _animationPlaying = false;
-        PlayPauseButton.Content = "Play";
+        SetPlayPauseChrome(playing: false);
 
         if (restoreDocument && (wasPlaying || _session.IsShowingAnimationFrame))
         {
@@ -84,7 +84,7 @@ public partial class MainWindow
 
         var count = _session.AnimationFrameCount;
         _session.ShowAnimationFrame(_animationFrame);
-        StatusText.Text = $"Playing · frame {_animationFrame + 1}/{count}";
+        StatusText.Text = $"Playing · {_animationFrame + 1}/{count}";
         UpdateAnimationUi();
 
         var delayMs = _session.GetAnimationFrameDelayMs(_animationFrame);
@@ -129,6 +129,7 @@ public partial class MainWindow
         var hasAnim = _session.HasAnimation;
         AnimationPane.IsVisible = hasAnim && _railMode == LeftRailMode.Tools;
         PlayPauseButton.IsEnabled = hasAnim && !_busy;
+        SetPlayPauseChrome(_animationPlaying);
         if (!hasAnim)
         {
             AnimationFrameText.Text = "";
@@ -138,6 +139,12 @@ public partial class MainWindow
         var count = _session.AnimationFrameCount;
         AnimationFrameText.Text = _animationPlaying
             ? $"Frame {_animationFrame + 1}/{count}"
-            : $"{count} frames · play-only";
+            : $"{count} frames";
+    }
+
+    private void SetPlayPauseChrome(bool playing)
+    {
+        PlayPauseIcon.Kind = playing ? "pause" : "play";
+        PlayPauseLabel.Text = playing ? "Pause" : "Play";
     }
 }

@@ -143,7 +143,7 @@ public partial class MainWindow
             _session.UpdateActiveLayerMove(dx, dy);
             var layer = _session.Document?.ActiveLayer;
             StatusText.Text =
-                layer is null ? "Move…" : $"Move · offset {layer.X},{layer.Y}";
+                layer is null ? "Move…" : $"Move · {layer.X},{layer.Y}";
             e.Handled = true;
             return;
         }
@@ -238,10 +238,10 @@ public partial class MainWindow
         var changed = _session.EndActiveLayerMove();
         var layer = _session.Document?.ActiveLayer;
         StatusText.Text = !changed
-            ? "Move — drag the active layer; arrows nudge (Shift = 10px)"
+            ? "Move"
             : layer is null
                 ? "Moved"
-                : $"Moved · offset {layer.X},{layer.Y}";
+                : $"Moved · {layer.X},{layer.Y}";
     }
 
     private void CancelOrEndLayerMove(bool commit)
@@ -253,7 +253,7 @@ public partial class MainWindow
         else
         {
             _session.CancelActiveLayerMove(commit: false);
-            StatusText.Text = "Move cancelled";
+            StatusText.Text = "Cancelled";
         }
     }
 
@@ -312,14 +312,14 @@ public partial class MainWindow
         {
             ClearFilterSelection();
             if (_canvasTool == CanvasTool.Select)
-                StatusText.Text = "Select — drag a filter region on the canvas";
+                StatusText.Text = "Select";
             return;
         }
 
         RefreshSelectionOverlay();
         var w = (int)_select.Rect!.Value.Width;
         var h = (int)_select.Rect.Value.Height;
-        StatusText.Text = $"Selection {w}×{h} — filters apply inside; Esc clears";
+        StatusText.Text = $"Selection {w}×{h}";
         // Live-refresh inspector preview so parametric filters reflect the new region.
         if (Inspector.SelectedEntry is { } entry && Inspector.CurrentValues is { } values)
             SchedulePreview(entry, values);
@@ -332,7 +332,7 @@ public partial class MainWindow
         SelectionOverlay.IsVisible = false;
         ClearSelectButton.IsEnabled = false;
         if (_canvasTool == CanvasTool.Select && !_busy && _session.HasImage)
-            StatusText.Text = "Select — drag a filter region on the canvas";
+            StatusText.Text = "Select";
         if (Inspector.SelectedEntry is { } entry && Inspector.CurrentValues is { } values)
             SchedulePreview(entry, values);
     }
@@ -410,7 +410,7 @@ public partial class MainWindow
         CancelCropButton.IsEnabled = true;
         var w = (int)_crop.Rect.Value.Width;
         var h = (int)_crop.Rect.Value.Height;
-        StatusText.Text = $"Crop {w}×{h} — Apply Crop or Enter";
+        StatusText.Text = $"Crop {w}×{h}";
     }
 
     private void ClearCropSelection()
@@ -428,7 +428,7 @@ public partial class MainWindow
         {
             ClearCropSelection();
             if (_canvasTool == CanvasTool.Crop)
-                StatusText.Text = "Crop — drag a rectangle on the active layer";
+                StatusText.Text = "Crop";
             return;
         }
 
@@ -450,17 +450,15 @@ public partial class MainWindow
         SetBusy(true, "Crop…");
         try
         {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
             var size = _session.CropActiveLayer(
                 (int)rect.X,
                 (int)rect.Y,
                 (int)rect.Width,
                 (int)rect.Height
             );
-            sw.Stop();
             StatusText.Text = size is null
-                ? "Crop missed the active layer."
-                : $"Crop · {size.Value.Width}×{size.Value.Height} · {sw.ElapsedMilliseconds} ms";
+                ? "Outside active layer"
+                : $"Cropped · {size.Value.Width}×{size.Value.Height}";
         }
         catch (Exception ex)
         {

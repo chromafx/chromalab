@@ -45,6 +45,42 @@ public class FilterCatalogTests
     }
 
     [Fact]
+    public void Retro_Is_Split_Into_Subgroups()
+    {
+        var retroGroups = FilterCatalog
+            .All.Where(e => e.Group.StartsWith("Retro", StringComparison.Ordinal))
+            .Select(e => e.Group)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(g => g, StringComparer.Ordinal)
+            .ToList();
+        Assert.Equal(
+            [
+                "Retro · CRT",
+                "Retro · Distortion",
+                "Retro · Generate",
+                "Retro · Palettes",
+                "Retro · Style",
+            ],
+            retroGroups
+        );
+        Assert.True(FilterCatalog.GroupMatchesChip("Retro · CRT", "Retro"));
+        Assert.False(FilterCatalog.GroupMatchesChip("Color", "Retro"));
+        Assert.True(FilterCatalog.GroupMatchesChip("Color", null));
+    }
+
+    [Fact]
+    public void ChipCategories_Cover_All_Groups()
+    {
+        foreach (var group in FilterCatalog.GroupOrder)
+        {
+            Assert.Contains(
+                FilterCatalog.ChipCategories,
+                chip => FilterCatalog.GroupMatchesChip(group, chip)
+            );
+        }
+    }
+
+    [Fact]
     public void ToolbarFavorites_Icons_Exist_In_LucideIconData()
     {
         var favorites = FilterCatalog.ToolbarFavorites.ToList();

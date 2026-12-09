@@ -7,11 +7,9 @@
           Background="{DynamicResource EditorPanelBrush}">
     <DockPanel Margin="10,8">
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-        <TextBlock Text="LAYERS"
-                   FontSize="10"
-                   FontWeight="SemiBold"
-                   Opacity="0.55"
-                   LetterSpacing="0.6"
+        <TextBlock Text="Layers"
+                   Classes="section-label"
+                   Margin="0"
                    VerticalAlignment="Center" />
         <StackPanel Orientation="Horizontal"
                     HorizontalAlignment="Right"
@@ -39,18 +37,18 @@
                   Spacing="6"
                   Margin="0,8,0,0"
                   IsVisible="False">
-        <Separator Margin="0,0,0,2" />
+        <Separator Margin="0,0,0,2" Background="{DynamicResource EditorBorderBrush}" />
         <DockPanel>
           <TextBlock Text="Opacity"
                      FontSize="11"
-                     Opacity="0.75"
+                     Foreground="{DynamicResource EditorMutedBrush}"
                      VerticalAlignment="Center"
                      Width="52" />
           <TextBlock Name="OpacityValueText"
                      DockPanel.Dock="Right"
                      Text="100%"
                      FontSize="11"
-                     Opacity="0.65"
+                     Foreground="{DynamicResource EditorMutedBrush}"
                      VerticalAlignment="Center"
                      Margin="8,0,0,0"
                      MinWidth="36"
@@ -66,7 +64,7 @@
         <DockPanel>
           <TextBlock Text="Blend"
                      FontSize="11"
-                     Opacity="0.75"
+                     Foreground="{DynamicResource EditorMutedBrush}"
                      VerticalAlignment="Center"
                      Width="52" />
           <ComboBox Name="BlendModeCombo"

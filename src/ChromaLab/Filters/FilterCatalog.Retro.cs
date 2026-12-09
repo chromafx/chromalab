@@ -33,7 +33,7 @@ public static partial class FilterCatalog
         [
             Parametric(
                 "websafe",
-                "Retro",
+                "Retro · Palettes",
                 "_Web-safe",
                 [
                     Choice("dither", "Dither", nameof(OrderedDitherMethod.Bayer4x4), DitherChoices),
@@ -49,7 +49,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "cga",
-                "Retro",
+                "Retro · Palettes",
                 "CGA palette",
                 [
                     Choice("mode", "Mode", nameof(CgaPaletteMode.Palette1High), CgaModeChoices),
@@ -65,7 +65,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "ega",
-                "Retro",
+                "Retro · Palettes",
                 "EGA palette",
                 [
                     Choice("mode", "Mode", nameof(EgaPaletteMode.Full64), EgaModeChoices),
@@ -81,7 +81,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "vga",
-                "Retro",
+                "Retro · Palettes",
                 "VGA 6-bit",
                 [
                     Choice("mode", "Mode", nameof(VgaPaletteMode.DacLevels), VgaModeChoices),
@@ -97,7 +97,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "bad-web",
-                "Retro",
+                "Retro · Palettes",
                 "Bad web scale",
                 [
                     Float("factor", "Factor", 0.25, 0.05, 0.95, 0.05),
@@ -115,7 +115,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "bevel",
-                "Retro",
+                "Retro · Style",
                 "Bevel",
                 [
                     Int("depth", "Depth", 2, 0, 32),
@@ -133,14 +133,14 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "retro-mode",
-                "Retro",
+                "Retro · Palettes",
                 "Retro mode",
                 [Int("width", "Width", 320, 16, 1280), Int("height", "Height", 200, 16, 1024)],
                 (c, v) => c.RetroMode(v.GetInt("width"), v.GetInt("height"))
             ),
             Parametric(
                 "halftone",
-                "Retro",
+                "Retro · Palettes",
                 "Halftone",
                 [
                     Int("cell", "Cell size", 6, 2, 64),
@@ -152,7 +152,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "scanlines",
-                "Retro",
+                "Retro · CRT",
                 "Scanlines",
                 [
                     Float("strength", "Strength", 0.55, 0, 1, 0.05),
@@ -162,7 +162,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "crt",
-                "Retro",
+                "Retro · CRT",
                 "CRT",
                 [
                     Float("strength", "Strength", 1, 0, 1, 0.05),
@@ -186,7 +186,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "chroma-ab",
-                "Retro",
+                "Retro · CRT",
                 "Chromatic aberration",
                 [
                     Float("amount", "Amount", 3, 0, 32, 0.5),
@@ -196,7 +196,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "ccd-bloom",
-                "Retro",
+                "Retro · CRT",
                 "CCD bloom",
                 [
                     Float("threshold", "Threshold", 0.85, 0.5, 1, 0.01),
@@ -208,7 +208,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "lens-flare",
-                "Retro",
+                "Retro · Style",
                 "Lens flare",
                 [
                     Float("cx", "Center X", 0.32, 0, 1, 0.01),
@@ -219,21 +219,21 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "liquid-chrome",
-                "Retro",
+                "Retro · Style",
                 "Liquid chrome",
                 [Float("strength", "Strength", 1, 0, 1, 0.05)],
                 (c, v) => c.LiquidChrome(v.GetFloat("strength"))
             ),
             Parametric(
                 "plastic-wrap",
-                "Retro",
+                "Retro · Style",
                 "Plastic wrap",
                 [Float("strength", "Strength", 0.75, 0, 1, 0.05)],
                 (c, v) => c.PlasticWrap(v.GetFloat("strength"))
             ),
             Parametric(
                 "jpeg-blocks",
-                "Retro",
+                "Retro · Style",
                 "JPEG blocks",
                 [
                     Int("block", "Block size", 8, 2, 32),
@@ -243,7 +243,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "page-curl",
-                "Retro",
+                "Retro · Style",
                 "Page curl",
                 [
                     Float("amount", "Amount", 0.55, 0, 1, 0.05),
@@ -253,7 +253,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "warp-twirl",
-                "Retro",
+                "Retro · Distortion",
                 "Warp twirl",
                 [
                     Float("amount", "Amount", 1.2, -4, 4, 0.05),
@@ -272,7 +272,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "warp-pinch",
-                "Retro",
+                "Retro · Distortion",
                 "Warp pinch",
                 [
                     Float("amount", "Amount", 0.8, -2, 2, 0.05),
@@ -282,7 +282,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "warp-sphere",
-                "Retro",
+                "Retro · Distortion",
                 "Warp sphere",
                 [
                     Float("amount", "Amount", 0.9, 0, 2, 0.05),
@@ -292,7 +292,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "glass-lens",
-                "Retro",
+                "Retro · Distortion",
                 "Glass lens",
                 [
                     Float("refraction", "Refraction", 0.65, 0, 2, 0.05),
@@ -304,14 +304,14 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "kaleidoscope",
-                "Retro",
+                "Retro · Distortion",
                 "Kaleidoscope",
                 [Int("segments", "Segments", 8, 2, 24)],
                 (c, v) => c.Kaleidoscope(v.GetInt("segments"))
             ),
             Parametric(
                 "vortex-tile",
-                "Retro",
+                "Retro · Distortion",
                 "Vortex tile",
                 [
                     Float("twist", "Twist", 2, -8, 8, 0.1),
@@ -321,7 +321,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "lightning",
-                "Retro",
+                "Retro · Generate",
                 "Lightning",
                 [
                     Int("seed", "Seed", 42, 0, 9999),
@@ -332,7 +332,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "fractal-noise",
-                "Retro",
+                "Retro · Generate",
                 "Fractal noise",
                 [
                     Float("strength", "Strength", 0.55, 0, 1, 0.05),
@@ -350,7 +350,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "plasma",
-                "Retro",
+                "Retro · Generate",
                 "Plasma",
                 [
                     Float("strength", "Strength", 1, 0, 1, 0.05),
@@ -361,7 +361,7 @@ public static partial class FilterCatalog
             ),
             Parametric(
                 "fire",
-                "Retro",
+                "Retro · Generate",
                 "Fire",
                 [
                     Float("strength", "Strength", 0.85, 0, 1, 0.05),

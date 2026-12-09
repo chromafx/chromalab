@@ -40,10 +40,10 @@ Bump the library pin with `-p:ChromaFxPackageVersion=0.8.x` (default `0.8.0`) wh
 
 ## What’s wired
 
-- **Editor** — top bar, Tools / Filters rail, checkerboard canvas, inspector + layers, status bar; Lucide toolbar icons (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))
+- **Editor** — brand cyan chrome, Tools icon strip + Filters rail, checkerboard canvas, inspector + layers, status bar; Lucide icons (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))
 - **Document** — Open / Save / Save As… / Export… / Reset; drag-and-drop; dirty marker + Save / Don’t Save / Cancel; undo/redo (24 steps, ~1 GiB snapshot budget); layer add/duplicate capped at 128 M total layer pixels; async busy state
 - **Tools & canvas** — Hand/pan, Move, Select, Crop, Eyedropper / Fill / Pencil (FG color + size), Rotate/Flip; Resize / Rotate / Skew / Perspective / Curves (inspector); Canvas Size… (W×H only); zoom/pan (wheel, shortcuts); hold-to-compare (Space)
-- **Filters** — searchable catalog; live preview → Apply (undo) / Cancel; Randomize; variant strip; Alt-click for `cx`/`cy`; compare shows PSNR/SSIM vs open-original
+- **Filters** — searchable catalog with category chips + collapsible groups (Retro split into Palettes / CRT / Style / Distortion / Generate); live preview → Apply (undo) / Cancel; Randomize; variant strip; Alt-click for `cx`/`cy`; compare shows PSNR/SSIM vs open-original
 - **Layers & ORA** — thumbs, visibility, opacity, blend mode, reorder, Add / Duplicate / Delete; filters target active layer; OpenRaster open/save (lab-only; nested groups flatten); Export is flattened stills
 - **Animation** — multi-frame GIF/WebP/AVIF/JXL open as frame 0; Tools → Play / Pause preview; Save/Export with an animation encoder writes frames (frame 0 = composite)
 - **Export** — JPEG quality; TIFF None/Deflate; GIF; WebP/AVIF/JXL quality + lossless when native RIDs are present

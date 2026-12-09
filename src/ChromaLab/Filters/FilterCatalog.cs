@@ -95,9 +95,30 @@ public static partial class FilterCatalog
     ];
 
     /// <summary>
-    /// Display order for filter groups in the Filters menu.
+    /// Display order for filter groups in the Filters menu / catalog.
     /// </summary>
     public static IReadOnlyList<string> GroupOrder { get; } =
+        [
+            "Color",
+            "Adjust",
+            "Blur",
+            "Sharpen & edges",
+            "Effects",
+            "Film",
+            "Transform",
+            "Retro · Palettes",
+            "Retro · CRT",
+            "Retro · Style",
+            "Retro · Distortion",
+            "Retro · Generate",
+            "Pixel art",
+        ];
+
+    /// <summary>
+    /// Top-level chips in the Filters rail (<c>null</c> chip = All).
+    /// "Retro" matches every <c>Retro · …</c> subgroup.
+    /// </summary>
+    public static IReadOnlyList<string> ChipCategories { get; } =
         [
             "Color",
             "Adjust",
@@ -109,6 +130,18 @@ public static partial class FilterCatalog
             "Retro",
             "Pixel art",
         ];
+
+    /// <summary>
+    /// Whether a catalog group belongs to a chip category (exact match, or Retro family).
+    /// </summary>
+    public static bool GroupMatchesChip(string group, string? chip)
+    {
+        if (string.IsNullOrEmpty(chip))
+            return true;
+        if (string.Equals(chip, "Retro", StringComparison.Ordinal))
+            return group.StartsWith("Retro", StringComparison.Ordinal);
+        return string.Equals(group, chip, StringComparison.Ordinal);
+    }
 
     /// <summary>
     /// All registered filters.

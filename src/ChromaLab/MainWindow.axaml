@@ -63,53 +63,53 @@
     <Border DockPanel.Dock="Top"
             BorderBrush="{DynamicResource EditorBorderBrush}"
             BorderThickness="0,0,0,1"
-            Padding="8,4"
+            Padding="10,5"
             Background="{DynamicResource EditorPanelBrush}">
       <DockPanel>
         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Image Source="/Assets/icon.png" Width="22" Height="22" Stretch="Uniform" />
+          <Image Source="/Assets/icon.png" Width="20" Height="20" Stretch="Uniform" />
           <TextBlock Text="ChromaLab"
                      FontSize="13"
                      FontWeight="SemiBold"
                      VerticalAlignment="Center"
-                     Opacity="0.9" />
+                     Foreground="{DynamicResource EditorTextBrush}" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Spacing="0"
                     VerticalAlignment="Center">
-          <Button Name="OpenButton" Classes="tool">
+          <Button Name="OpenButton" Classes="tool" ToolTip.Tip="Open">
             <controls:LabIcon Kind="folder-open" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
           </Button>
-          <Button Name="SaveButton" Classes="tool" IsEnabled="False">
-            <controls:LabIcon Kind="save" Size="16" Foreground="{DynamicResource IconAccentGradient}" />
+          <Button Name="SaveButton" Classes="tool" IsEnabled="False" ToolTip.Tip="Save">
+            <controls:LabIcon Kind="save" Size="16" Foreground="{DynamicResource IconAccentBrush}" />
           </Button>
-          <Button Name="ExportButton" Classes="tool" IsEnabled="False">
-            <controls:LabIcon Kind="upload" Size="16" Foreground="{DynamicResource IconSuccessGradient}" />
+          <Button Name="ExportButton" Classes="tool" IsEnabled="False" ToolTip.Tip="Export">
+            <controls:LabIcon Kind="upload" Size="16" Foreground="{DynamicResource IconSuccessBrush}" />
           </Button>
 
           <Separator Classes="tool-sep" />
 
-          <Button Name="UndoButton" Classes="tool" IsEnabled="False">
-            <controls:LabIcon Kind="undo-2" Size="16" Foreground="{DynamicResource IconAccentBrush}" />
+          <Button Name="UndoButton" Classes="tool" IsEnabled="False" ToolTip.Tip="Undo">
+            <controls:LabIcon Kind="undo-2" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
           </Button>
-          <Button Name="RedoButton" Classes="tool" IsEnabled="False">
-            <controls:LabIcon Kind="redo-2" Size="16" Foreground="{DynamicResource IconAccentBrush}" />
+          <Button Name="RedoButton" Classes="tool" IsEnabled="False" ToolTip.Tip="Redo">
+            <controls:LabIcon Kind="redo-2" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
           </Button>
-          <Button Name="ResetButton" Classes="tool" IsEnabled="False">
+          <Button Name="ResetButton" Classes="tool" IsEnabled="False" ToolTip.Tip="Reset to original">
             <controls:LabIcon Kind="rotate-ccw" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
           </Button>
 
           <Separator Classes="tool-sep" />
 
-          <Button Name="ZoomOutButton" Classes="tool" IsEnabled="False">
+          <Button Name="ZoomOutButton" Classes="tool" IsEnabled="False" ToolTip.Tip="Zoom out">
             <controls:LabIcon Kind="zoom-out" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
           </Button>
-          <Button Name="ZoomInButton" Classes="tool" IsEnabled="False">
+          <Button Name="ZoomInButton" Classes="tool" IsEnabled="False" ToolTip.Tip="Zoom in">
             <controls:LabIcon Kind="zoom-in" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
           </Button>
-          <Button Name="ActualSizeButton" Classes="tool" IsEnabled="False">
+          <Button Name="ActualSizeButton" Classes="tool" IsEnabled="False" ToolTip.Tip="Actual size (100%)">
             <TextBlock Text="1:1"
                        FontSize="11"
                        FontWeight="SemiBold"
@@ -117,11 +117,11 @@
                        VerticalAlignment="Center"
                        HorizontalAlignment="Center" />
           </Button>
-          <Button Name="FitButton" Classes="tool" IsEnabled="False">
+          <Button Name="FitButton" Classes="tool" IsEnabled="False" ToolTip.Tip="Fit to window">
             <controls:LabIcon Kind="maximize-2" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
           </Button>
-          <Button Name="CompareButton" Classes="tool" IsEnabled="False">
-            <controls:LabIcon Kind="columns-2" Size="16" Foreground="{DynamicResource IconAccentGradient}" />
+          <Button Name="CompareButton" Classes="tool" IsEnabled="False" ToolTip.Tip="Hold to compare">
+            <controls:LabIcon Kind="columns-2" Size="16" Foreground="{DynamicResource IconAccentBrush}" />
           </Button>
 
           <Separator Name="FavoriteToolsSep" Classes="tool-sep" IsVisible="False" />
@@ -140,22 +140,22 @@
                    DockPanel.Dock="Right"
                    Text="—"
                    FontSize="12"
-                   Opacity="0.9"
+                   Foreground="{DynamicResource EditorMutedBrush}"
                    Margin="16,0,0,0"
                    VerticalAlignment="Center" />
         <TextBlock Name="MetaText"
                    DockPanel.Dock="Right"
                    Text=""
                    FontSize="12"
-                   Opacity="0.75"
+                   Foreground="{DynamicResource EditorMutedBrush}"
                    Margin="16,0,0,0"
                    VerticalAlignment="Center"
                    TextTrimming="CharacterEllipsis" />
         <Border Name="RecordingBadge"
                 DockPanel.Dock="Right"
                 Background="{DynamicResource EditorAccentMutedBrush}"
-                CornerRadius="3"
-                Padding="6,2"
+                CornerRadius="4"
+                Padding="7,2"
                 Margin="0,0,12,0"
                 VerticalAlignment="Center"
                 IsVisible="False">
@@ -175,6 +175,7 @@
           <TextBlock Name="StatusText"
                      Text="Ready"
                      FontSize="12"
+                     Foreground="{DynamicResource EditorTextBrush}"
                      Opacity="0.9"
                      VerticalAlignment="Center"
                      TextTrimming="CharacterEllipsis" />
@@ -199,7 +200,7 @@
     <!-- Left: tools / filter browser -->
     <Border DockPanel.Dock="Left"
             Width="220"
-            MinWidth="180"
+            MinWidth="196"
             MaxWidth="280"
             BorderBrush="{DynamicResource EditorBorderBrush}"
             BorderThickness="0,0,1,0"
@@ -211,130 +212,178 @@
           <Button Name="FiltersTabButton" Grid.Column="1" Classes="rail-tab" Content="Filters" />
         </Grid>
 
-        <StackPanel Name="ToolsPane" Spacing="4">
-          <Button Name="HandToolButton" Classes="catalog-entry selected" Content="Hand / Pan" HorizontalContentAlignment="Left" Padding="8,6" />
-          <Button Name="MoveToolButton" Classes="catalog-entry" Content="Move (active layer)" HorizontalContentAlignment="Left" Padding="8,6" />
-          <Button Name="SelectToolButton" Classes="catalog-entry" Content="Select (filter region)" HorizontalContentAlignment="Left" Padding="8,6" />
-          <Button Name="CropToolButton" Classes="catalog-entry" Content="Crop (active layer)" HorizontalContentAlignment="Left" Padding="8,6" />
-          <Separator Margin="0,6" />
-          <TextBlock Text="PAINT"
-                     FontSize="10"
-                     FontWeight="SemiBold"
-                     Opacity="0.55"
-                     LetterSpacing="0.6"
-                     Margin="4,0,4,2" />
-          <Button Name="EyedropperToolButton" Classes="catalog-entry" Content="Eyedropper" HorizontalContentAlignment="Left" Padding="8,6" />
-          <Button Name="FillToolButton" Classes="catalog-entry" Content="Fill" HorizontalContentAlignment="Left" Padding="8,6" />
-          <Button Name="PencilToolButton" Classes="catalog-entry" Content="Pencil" HorizontalContentAlignment="Left" Padding="8,6" />
-          <DockPanel Margin="4,4,4,2">
-            <TextBlock Text="Color"
-                       FontSize="11"
-                       Opacity="0.75"
-                       VerticalAlignment="Center"
-                       Width="40" />
-            <Border Name="FgSwatch"
-                    DockPanel.Dock="Right"
-                    Width="28"
-                    Height="22"
-                    CornerRadius="3"
-                    BorderBrush="{DynamicResource EditorBorderBrush}"
-                    BorderThickness="1"
-                    Cursor="Hand"
-                    ToolTip.Tip="Foreground color — click to cycle presets" />
-            <TextBlock Name="FgHexText"
-                       Text="#000000"
-                       FontSize="11"
-                       Opacity="0.7"
-                       VerticalAlignment="Center"
-                       Margin="8,0,0,0" />
-          </DockPanel>
-          <DockPanel Margin="4,0,4,6">
-            <TextBlock Text="Size"
-                       FontSize="11"
-                       Opacity="0.75"
-                       VerticalAlignment="Center"
-                       Width="40" />
-            <TextBlock Name="StrokeSizeText"
-                       DockPanel.Dock="Right"
-                       Text="1"
-                       FontSize="11"
-                       Opacity="0.65"
-                       VerticalAlignment="Center"
-                       MinWidth="20"
-                       TextAlignment="Right"
-                       Margin="8,0,0,0" />
-            <Slider Name="StrokeSizeSlider"
-                    Minimum="1"
-                    Maximum="16"
-                    Value="1"
-                    TickFrequency="1"
-                    IsSnapToTickEnabled="True"
-                    VerticalAlignment="Center" />
-          </DockPanel>
-          <TextBlock Name="MoveHint"
-                     Text="Drag to reposition the active layer. Arrow keys nudge 1px (Shift = 10)."
-                     FontSize="11"
-                     Opacity="0.65"
-                     TextWrapping="Wrap"
-                     Margin="4,0,4,8"
-                     IsVisible="False" />
-          <TextBlock Name="PaintHint"
-                     Text=""
-                     FontSize="11"
-                     Opacity="0.65"
-                     TextWrapping="Wrap"
-                     Margin="4,0,4,8"
-                     IsVisible="False" />
-          <TextBlock Text="TRANSFORM"
-                     FontSize="10"
-                     FontWeight="SemiBold"
-                     Opacity="0.55"
-                     LetterSpacing="0.6"
-                     Margin="4,0,4,2" />
-          <Button Name="Rotate90Button" Classes="catalog-entry" Content="Rotate 90° CW" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False" />
-          <Button Name="Rotate180Button" Classes="catalog-entry" Content="Rotate 180°" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False" />
-          <Button Name="FlipHButton" Classes="catalog-entry" Content="Flip horizontal" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False" />
-          <Button Name="FlipVButton" Classes="catalog-entry" Content="Flip vertical" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False" />
-          <Button Name="ResizeToolButton" Classes="catalog-entry" Content="Resize…" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False" />
-          <Button Name="RotateToolButton" Classes="catalog-entry" Content="Rotate…" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False" />
-          <Button Name="SkewToolButton" Classes="catalog-entry" Content="Skew…" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False" />
-          <StackPanel Name="AnimationPane" Spacing="4" Margin="0,10,0,0" IsVisible="False">
-            <Separator Margin="0,0,0,4" />
-            <TextBlock Text="ANIMATION"
-                       FontSize="10"
-                       FontWeight="SemiBold"
-                       Opacity="0.55"
-                       LetterSpacing="0.6"
-                       Margin="4,0,4,2" />
-            <Button Name="PlayPauseButton" Classes="catalog-entry" Content="Play" HorizontalContentAlignment="Left" Padding="8,6" />
-            <TextBlock Name="AnimationFrameText"
-                       Text=""
-                       FontSize="11"
-                       Opacity="0.65"
-                       Margin="4,2,4,0" />
-          </StackPanel>
-          <TextBlock Name="SelectHint"
-                     Text="Drag a rectangle — filters apply only inside it. Esc or Clear selection to remove."
-                     FontSize="11"
-                     Opacity="0.65"
-                     TextWrapping="Wrap"
-                     Margin="4,10,4,0"
-                     IsVisible="False" />
-          <StackPanel Name="SelectActions" Spacing="6" Margin="0,10,0,0" IsVisible="False">
-            <Button Name="ClearSelectButton" Content="Clear selection" HorizontalAlignment="Stretch" IsEnabled="False" />
-          </StackPanel>
-          <TextBlock Name="CropHint"
-                     Text="Drag a rectangle on the canvas, then Apply Crop below — or press Enter."
-                     FontSize="11"
-                     Opacity="0.65"
-                     TextWrapping="Wrap"
-                     Margin="4,10,4,0"
-                     IsVisible="False" />
-          <StackPanel Name="CropActions" Spacing="6" Margin="0,10,0,0" IsVisible="False">
-            <Button Name="ApplyCropButton" Content="Apply Crop" Classes="accent" HorizontalAlignment="Stretch" IsEnabled="False" />
-            <Button Name="CancelCropButton" Content="Cancel Crop" HorizontalAlignment="Stretch" IsEnabled="False" />
-          </StackPanel>
-        </StackPanel>
+        <DockPanel Name="ToolsPane">
+          <!-- Icon tool strip -->
+          <Border DockPanel.Dock="Left"
+                  Width="44"
+                  Margin="0,0,8,0"
+                  Background="{DynamicResource EditorSurfaceBrush}"
+                  CornerRadius="8"
+                  Padding="4,6">
+            <StackPanel Spacing="2" HorizontalAlignment="Center">
+              <Button Name="HandToolButton" Classes="tool-strip selected" ToolTip.Tip="Hand / Pan">
+                <controls:LabIcon Kind="hand" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
+              </Button>
+              <Button Name="MoveToolButton" Classes="tool-strip" ToolTip.Tip="Move active layer">
+                <controls:LabIcon Kind="move" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
+              </Button>
+              <Button Name="SelectToolButton" Classes="tool-strip" ToolTip.Tip="Select filter region">
+                <controls:LabIcon Kind="square-dashed" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
+              </Button>
+              <Button Name="CropToolButton" Classes="tool-strip" ToolTip.Tip="Crop active layer">
+                <controls:LabIcon Kind="crop" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
+              </Button>
+              <Separator Classes="tool-strip-sep" />
+              <Button Name="EyedropperToolButton" Classes="tool-strip" ToolTip.Tip="Eyedropper">
+                <controls:LabIcon Kind="pipette" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
+              </Button>
+              <Button Name="FillToolButton" Classes="tool-strip" ToolTip.Tip="Fill">
+                <controls:LabIcon Kind="paint-bucket" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
+              </Button>
+              <Button Name="PencilToolButton" Classes="tool-strip" ToolTip.Tip="Pencil">
+                <controls:LabIcon Kind="pencil" Size="16" Foreground="{DynamicResource IconMutedBrush}" />
+              </Button>
+            </StackPanel>
+          </Border>
+
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="8">
+              <StackPanel Name="PaintOptions" Spacing="6">
+                <TextBlock Text="Paint" Classes="section-label" />
+                <DockPanel>
+                  <TextBlock Text="Color"
+                             FontSize="11"
+                             Foreground="{DynamicResource EditorMutedBrush}"
+                             VerticalAlignment="Center"
+                             Width="40" />
+                  <Border Name="FgSwatch"
+                          DockPanel.Dock="Right"
+                          Width="28"
+                          Height="22"
+                          CornerRadius="4"
+                          BorderBrush="{DynamicResource EditorBorderBrush}"
+                          BorderThickness="1"
+                          Cursor="Hand"
+                          ToolTip.Tip="Foreground color — click to cycle presets" />
+                  <TextBlock Name="FgHexText"
+                             Text="#000000"
+                             FontSize="11"
+                             Foreground="{DynamicResource EditorMutedBrush}"
+                             VerticalAlignment="Center"
+                             Margin="8,0,0,0" />
+                </DockPanel>
+                <DockPanel>
+                  <TextBlock Text="Size"
+                             FontSize="11"
+                             Foreground="{DynamicResource EditorMutedBrush}"
+                             VerticalAlignment="Center"
+                             Width="40" />
+                  <TextBlock Name="StrokeSizeText"
+                             DockPanel.Dock="Right"
+                             Text="1"
+                             FontSize="11"
+                             Foreground="{DynamicResource EditorMutedBrush}"
+                             VerticalAlignment="Center"
+                             MinWidth="20"
+                             TextAlignment="Right"
+                             Margin="8,0,0,0" />
+                  <Slider Name="StrokeSizeSlider"
+                          Minimum="1"
+                          Maximum="16"
+                          Value="1"
+                          TickFrequency="1"
+                          IsSnapToTickEnabled="True"
+                          VerticalAlignment="Center" />
+                </DockPanel>
+              </StackPanel>
+
+              <TextBlock Name="ToolHint"
+                         Text=""
+                         FontSize="11"
+                         Foreground="{DynamicResource EditorMutedBrush}"
+                         TextWrapping="Wrap"
+                         IsVisible="False" />
+
+              <StackPanel Name="SelectActions" Spacing="6" IsVisible="False">
+                <Button Name="ClearSelectButton" Content="Clear selection" HorizontalAlignment="Stretch" IsEnabled="False" />
+              </StackPanel>
+              <StackPanel Name="CropActions" Spacing="6" IsVisible="False">
+                <Button Name="ApplyCropButton" Content="Apply Crop" Classes="accent" HorizontalAlignment="Stretch" IsEnabled="False" />
+                <Button Name="CancelCropButton" Content="Cancel" HorizontalAlignment="Stretch" IsEnabled="False" />
+              </StackPanel>
+
+              <StackPanel Spacing="4">
+                <TextBlock Text="Transform" Classes="section-label" />
+                <Button Name="Rotate90Button" Classes="catalog-entry" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False"
+                        ToolTip.Tip="Rotate 90° clockwise">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:LabIcon Kind="rotate-cw" Size="14" Foreground="{DynamicResource IconMutedBrush}" />
+                    <TextBlock Text="Rotate 90°" FontSize="12" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Name="Rotate180Button" Classes="catalog-entry" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False"
+                        ToolTip.Tip="Rotate 180°">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:LabIcon Kind="rotate-cw" Size="14" Foreground="{DynamicResource IconMutedBrush}" />
+                    <TextBlock Text="Rotate 180°" FontSize="12" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Name="FlipHButton" Classes="catalog-entry" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False"
+                        ToolTip.Tip="Flip horizontal">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:LabIcon Kind="arrow-left-right" Size="14" Foreground="{DynamicResource IconMutedBrush}" />
+                    <TextBlock Text="Flip horizontal" FontSize="12" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Name="FlipVButton" Classes="catalog-entry" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False"
+                        ToolTip.Tip="Flip vertical">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:LabIcon Kind="arrow-up-down" Size="14" Foreground="{DynamicResource IconMutedBrush}" />
+                    <TextBlock Text="Flip vertical" FontSize="12" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Name="ResizeToolButton" Classes="catalog-entry" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False"
+                        ToolTip.Tip="Resize…">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:LabIcon Kind="scaling" Size="14" Foreground="{DynamicResource IconMutedBrush}" />
+                    <TextBlock Text="Resize…" FontSize="12" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Name="RotateToolButton" Classes="catalog-entry" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False"
+                        ToolTip.Tip="Rotate…">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:LabIcon Kind="rotate-cw" Size="14" Foreground="{DynamicResource IconMutedBrush}" />
+                    <TextBlock Text="Rotate…" FontSize="12" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Name="SkewToolButton" Classes="catalog-entry" HorizontalContentAlignment="Left" Padding="8,6" IsEnabled="False"
+                        ToolTip.Tip="Skew…">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:LabIcon Kind="move-diagonal" Size="14" Foreground="{DynamicResource IconMutedBrush}" />
+                    <TextBlock Text="Skew…" FontSize="12" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+
+              <StackPanel Name="AnimationPane" Spacing="4" Margin="0,4,0,0" IsVisible="False">
+                <TextBlock Text="Animation" Classes="section-label" />
+                <Button Name="PlayPauseButton" Classes="catalog-entry" HorizontalContentAlignment="Left" Padding="8,6"
+                        ToolTip.Tip="Play / Pause">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:LabIcon Name="PlayPauseIcon" Kind="play" Size="14" Foreground="{DynamicResource IconAccentBrush}" />
+                    <TextBlock Name="PlayPauseLabel" Text="Play" FontSize="12" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <TextBlock Name="AnimationFrameText"
+                           Text=""
+                           FontSize="11"
+                           Foreground="{DynamicResource EditorMutedBrush}"
+                           Margin="4,2,4,0" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
 
         <controls:FilterCatalogView Name="FilterBrowser" IsVisible="False" />
       </DockPanel>
@@ -352,33 +401,25 @@
                   IsVisible="True"
                   HorizontalAlignment="Center"
                   VerticalAlignment="Center"
-                  Padding="28"
-                  Opacity="0.7">
-            <StackPanel Spacing="12" HorizontalAlignment="Center">
-              <Image Source="/Assets/icon.png" Width="64" Height="64" Stretch="Uniform"
-                     HorizontalAlignment="Center" Opacity="0.85" />
+                  Padding="28">
+            <StackPanel Spacing="14" HorizontalAlignment="Center">
+              <Image Source="/Assets/icon.png" Width="72" Height="72" Stretch="Uniform"
+                     HorizontalAlignment="Center" />
               <TextBlock Text="ChromaLab"
-                         FontSize="22"
+                         FontSize="24"
                          FontWeight="SemiBold"
-                         HorizontalAlignment="Center" />
+                         HorizontalAlignment="Center"
+                         Foreground="{DynamicResource EditorTextBrush}" />
               <TextBlock Text="Open an image or drop one here"
                          FontSize="14"
-                         Opacity="0.8"
-                         HorizontalAlignment="Center" />
-              <TextBlock Text="PNG, JPEG, WebP, AVIF, JXL, GIF, TIFF, BMP, TGA, OpenRaster"
-                         FontSize="11"
-                         Opacity="0.5"
+                         Foreground="{DynamicResource EditorMutedBrush}"
                          HorizontalAlignment="Center" />
               <Button Name="EmptyOpenButton"
                       Content="Open…"
+                      Classes="accent"
                       HorizontalAlignment="Center"
-                      Padding="16,8"
+                      Padding="18,8"
                       Margin="0,4,0,0" />
-              <TextBlock Text="Scroll to zoom · drag to pan · hold Space to compare"
-                         FontSize="11"
-                         Opacity="0.55"
-                         HorizontalAlignment="Center"
-                         Margin="0,4,0,0" />
             </StackPanel>
           </Border>
 
@@ -398,10 +439,10 @@
                     <Image Name="PreviewImage" Stretch="None" />
                     <Canvas Name="SelectionOverlay" IsHitTestVisible="False" IsVisible="False">
                       <Rectangle Name="SelectionRect"
-                                 Stroke="#E6F0C040"
+                                 Stroke="#E635E0FF"
                                  StrokeThickness="1.5"
                                  StrokeDashArray="4,3"
-                                 Fill="#22F0C040"
+                                 Fill="#2235E0FF"
                                  IsVisible="False" />
                     </Canvas>
                     <Canvas Name="CropOverlay" IsHitTestVisible="False" IsVisible="False">
