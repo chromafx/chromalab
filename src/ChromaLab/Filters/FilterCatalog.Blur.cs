@@ -42,8 +42,8 @@ public static partial class FilterCatalog
                 "gaussian-blur",
                 "Blur",
                 "Gaussian blur",
-                [Float("radius", "Radius", 2, 0.5, 32, 0.5)],
-                (c, v) => c.GaussianBlur(v.GetFloat("radius"))
+                [Float("sigma", "Sigma", 2, 0.5, 32, 0.5)],
+                (c, v) => c.GaussianBlur(v.GetFloat("sigma"))
             ),
             Parametric(
                 "median",
