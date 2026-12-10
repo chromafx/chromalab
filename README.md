@@ -8,7 +8,7 @@ Built with **Avalonia**. Local builds use **ProjectReferences** into a sibling `
 
 ## Download
 
-Self-contained zips for **win-x64**, **osx-arm64**, and **linux-x64** are on the [Releases](https://github.com/chromafx/chromalab/releases) page (current: **v0.6.0**).
+Self-contained zips for **win-x64**, **osx-arm64**, and **linux-x64** are on the [Releases](https://github.com/chromafx/chromalab/releases) page (current: **v0.6.1**).
 
 - **Windows** — unzip and run `ChromaLab.exe` (embedded app icon).
 - **macOS** — unzip and open `ChromaLab.app` (Dock/Finder icon from `Assets/icon.icns`).
@@ -60,7 +60,7 @@ CI runs the same against NuGet ChromaFx (`UseLocalChromaFx=false`) on PRs and `m
 
 ## Status
 
-**v0.6.0** · ChromaFx **0.8.0**.
+**v0.6.1** · ChromaFx **0.8.0**.
 
 ## License
 
