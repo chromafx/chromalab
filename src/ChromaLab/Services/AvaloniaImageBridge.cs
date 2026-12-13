@@ -90,9 +90,7 @@ public static class AvaloniaImageBridge
         if (source.Width <= 0 || source.Height <= 0)
             throw new ArgumentException("Image has no pixels.", nameof(source));
 
-        var scale = Math.Min(1.0, maxEdge / (double)Math.Max(source.Width, source.Height));
-        var w = Math.Max(1, (int)Math.Round(source.Width * scale));
-        var h = Math.Max(1, (int)Math.Round(source.Height * scale));
+        var (w, h) = Resize.FitWithinMaxEdge(source.Width, source.Height, maxEdge);
         if (w == source.Width && h == source.Height)
             return source.Clone();
 

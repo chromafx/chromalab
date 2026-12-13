@@ -27,17 +27,8 @@ namespace ChromaLab.Services;
 /// </summary>
 internal static class DocumentStorage
 {
-    private static readonly HashSet<string> AnimationExtensions =
-        new(StringComparer.OrdinalIgnoreCase)
-        {
-            ".gif",
-            ".webp",
-            ".avif",
-            ".jxl",
-        };
-
     public static bool IsAnimationPath(string path) =>
-        AnimationExtensions.Contains(Path.GetExtension(path));
+        ImageFormats.SupportsAnimationExtension(Path.GetExtension(path));
 
     public static (LayerDocument Doc, Animation? Anim) Load(string path)
     {

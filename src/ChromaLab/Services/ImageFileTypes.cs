@@ -15,55 +15,52 @@
  */
 
 using Avalonia.Platform.Storage;
+using ChromaFx.IO;
+using ChromaFx.Native;
 
 namespace ChromaLab.Services;
 
 /// <summary>
 /// Shared open/drop file filters for still images and OpenRaster.
+/// Built from <see cref="ImageFormats.Registered"/> plus Lab-only <c>.ora</c>.
 /// </summary>
 public static class ImageFileTypes
 {
-    public static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".png",
-        ".jpg",
-        ".jpeg",
-        ".gif",
-        ".bmp",
-        ".tga",
-        ".tif",
-        ".tiff",
-        ".ico",
-        ".webp",
-        ".avif",
-        ".jxl",
-        ".ora",
-    };
+    private static readonly Lazy<HashSet<string>> ExtensionsLazy = new(BuildExtensions);
 
-    public static readonly FilePickerFileType PickerType = new("Images")
-    {
-        Patterns =
-        [
-            "*.png",
-            "*.jpg",
-            "*.jpeg",
-            "*.gif",
-            "*.bmp",
-            "*.tga",
-            "*.tif",
-            "*.tiff",
-            "*.ico",
-            "*.webp",
-            "*.avif",
-            "*.jxl",
-            "*.ora",
-        ],
-    };
+    public static HashSet<string> Extensions => ExtensionsLazy.Value;
+
+    public static FilePickerFileType PickerType =>
+        new("Images")
+        {
+            Patterns = Extensions
+                .Select(e => "*" + e)
+                .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+                .ToArray(),
+        };
 
     public static bool IsSupportedPath(string? path)
     {
         if (string.IsNullOrEmpty(path))
             return false;
         return Extensions.Contains(Path.GetExtension(path));
+    }
+
+    private static HashSet<string> BuildExtensions()
+    {
+        // Ensure Native ModuleInitializer has registered WebP/AVIF/JXL before we snapshot.
+        NativeFormats.EnsureRegistered();
+
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".ora" };
+        foreach (var format in ImageFormats.Registered)
+        {
+            foreach (var ext in format.Extensions)
+            {
+                if (!string.IsNullOrWhiteSpace(ext))
+                    set.Add(ext.StartsWith('.') ? ext : "." + ext);
+            }
+        }
+
+        return set;
     }
 }

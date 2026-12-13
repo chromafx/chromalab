@@ -14,29 +14,21 @@
  * limitations under the License.
  */
 
-using ChromaFx.Core;
-using ChromaFx.IO;
 using ChromaFx.Native;
-using ChromaFx.Native.Encoders;
 
 namespace ChromaLab.Services;
 
 /// <summary>
-/// Ensures <c>ChromaFx.Native</c> is loaded (ModuleInitializer registers formats) and
-/// probes whether RID native binaries are available for this machine.
+/// Lab façade over <see cref="NativeFormats.TryProbe"/> so Export can show a missing-native hint.
 /// </summary>
 internal static class NativeCodecSupport
 {
-    private static bool _probed;
-    private static bool _available;
-    private static string _detail = "Native codecs not probed";
-
     public static bool IsAvailable
     {
         get
         {
             EnsureProbed();
-            return _available;
+            return NativeFormats.IsAvailable;
         }
     }
 
@@ -45,44 +37,13 @@ internal static class NativeCodecSupport
         get
         {
             EnsureProbed();
-            return _detail;
+            return NativeFormats.Detail;
         }
     }
 
     /// <summary>
-    /// Loads the Native assembly (registers WebP/AVIF/JXL) and smoke-tests a 1×1 WebP encode.
+    /// Loads the Native assembly (registers WebP/AVIF/JXL) and probes RID binaries.
     /// Safe to call more than once.
     /// </summary>
-    public static void EnsureProbed()
-    {
-        if (_probed)
-            return;
-
-        try
-        {
-            // Touch a public Native type so ModuleInitializer runs before any Image.Load.
-            _ = NativeFormats.WebP;
-
-            var img = new Image(1, 1);
-            using var ms = new MemoryStream();
-            img.Save(ms, new WebPEncoder { Lossless = true });
-            if (ms.Length < 12)
-                throw new InvalidOperationException("WebP encode produced an empty buffer.");
-
-            ms.Position = 0;
-            _ = Image.Load(ms);
-
-            _available = true;
-            _detail = "Native WebP / AVIF / JPEG XL ready";
-        }
-        catch (Exception ex)
-        {
-            _available = false;
-            _detail =
-                "Native codecs unavailable — run chromafx/native/build.sh (local) or use a NuGet build with RID assets. "
-                + ex.Message;
-        }
-
-        _probed = true;
-    }
+    public static void EnsureProbed() => NativeFormats.TryProbe(out _);
 }
