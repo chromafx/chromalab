@@ -43,7 +43,7 @@ Avalonia desktop **image editor** powered by the sibling ChromaFx library (also 
 ## ChromaFx references
 
 - **Local (default):** when `../../../chromafx/src/ChromaFx/ChromaFx.csproj` exists, `UseLocalChromaFx=true` → ProjectReferences (meta + PixelArt + Retro + Native).
-- **CI / release:** `-p:UseLocalChromaFx=false` → PackageReferences at `ChromaFxPackageVersion` (default `0.8.1`). Bump that property when pinning a newer library tag. Lab catalog needs library **≥ 0.8.1** (Scanlines/Crt + 0.8 break batch; `GaussianBlur` sigma).
+- **CI / release:** `-p:UseLocalChromaFx=false` → PackageReferences at `ChromaFxPackageVersion` (default `0.8.2`). Bump that property when pinning a newer library tag. Lab catalog needs library **≥ 0.8.2** (format registry, Native probe, `Resize.FitWithinMaxEdge`).
 - Prefer ProjectReferences for day-to-day dogfooding; do not switch the default local path to NuGet.
 
 ## Commands
